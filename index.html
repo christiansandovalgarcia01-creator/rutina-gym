@@ -2,317 +2,181 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rutina 5 días</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rutina Gym</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1a1a1a">
+<meta name="theme-color" content="#0a0c0f">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday, para leer con prisa entre series a las 5 am
-   IDEA la ficha plastificada que cuelga de cada máquina del gimnasio
-   PICTURE las dos fotos del movimiento, grandes, arriba de cada ficha
-   COLOUR blanco, tinta grafito, rojo de disco olímpico, azul de mancuerna
-   TYPE Barlow Condensed 700 + Barlow
-   LAYOUT barra de días fija arriba; fichas en una columna (teléfono) o dos (laptop) */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121313);--ink:light-dark(#161616,#ecebe8);--soft:light-dark(#5a5a58,#a9a8a3);--line:light-dark(#e2e1dd,#2b2c2c);--card:light-dark(#f6f5f2,#1b1c1c);--red:light-dark(#c8261b,#ff5a4c);--blue:light-dark(#1f4fd1,#7ea0ff);--teal:light-dark(#0b6e66,#4fd1c2);--gray:light-dark(#3d3d3b,#c9c8c3);--warn:light-dark(#fff1d6,#33280f);--warnInk:light-dark(#6b4500,#ffd58a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Oscuro con tres acentos: rojo = acción, verde = hecho, azul = sugerencias */
+:root{--bg:#0a0c0f;--surf:#141920;--surf2:#0f1318;--line:#252d36;--line2:#39424d;--ink:#eef2f5;--soft:#9aa6b2;--red:#ff3b3b;--red2:#e0262b;--green:#2ee88a;--green2:#0b7a43;--blue:#3d8bff;--warn:#33280f;--warnInk:#ffd58a;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:120px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0}
-.top{background:#1a1a1a;color:#f4f3ef;padding:22px max(4vw,16px) 14px}
-.top h1{font-size:clamp(34px,6vw,48px)}
-.proto{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:15px;color:#cfcdc6}
-.proto b{color:#fff;font-weight:600;white-space:nowrap}
-.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#1a1a1a;padding:0 max(4vw,16px) 10px;gap:6px}
-.tabs a{display:block;text-decoration:none;color:#d8d6cf;border:1px solid #3a3a3a;border-radius:8px;padding:6px 4px;text-align:center;min-height:44px}
-.tabs a span{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;color:#fff}
-.tabs a small{font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tabs a[aria-current=page]{background:#c8261b;border-color:#c8261b;color:#fff}
-.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-main{padding:18px max(4vw,16px) 120px;max-width:1240px;margin:0 auto}
-.dayhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:14px}
-.dayhead h2{font-size:34px}
-.dayhead p{margin:0;color:var(--soft);font-size:15px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
-@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--line)}
-.pics figure{margin:0;position:relative;background:#000;display:flex;align-items:center}
-.pics img{display:block;width:100%;height:auto}
-.pics figcaption{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;padding:1px 7px;border-radius:5px}
-.alt{padding:8px 14px 0;font-size:14px;color:var(--soft)}
-.alt+.pics{margin-top:6px}
-.body{padding:14px 16px 16px}
-.head{display:flex;gap:10px;align-items:flex-start}
-.num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 19px "Barlow Condensed",sans-serif}
-.head h3{font-size:27px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
-.ser{font-size:13px;font-weight:600;color:var(--soft);padding:2px 0;white-space:nowrap}
-.chip{font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;color:#fff;white-space:nowrap}
-.c-barra{background:var(--red)}.c-mancuernas{background:var(--blue)}.c-maquina{background:var(--gray);color:var(--bg)}.c-polea{background:var(--teal)}.c-banco{background:transparent;color:var(--ink);border:1px solid var(--soft)}
-:root:not([data-theme=light]) .c-barra,:root:not([data-theme=light]) .c-mancuernas,:root:not([data-theme=light]) .c-polea{color:light-dark(#fff,#111)}
-.sec{margin-top:12px}
-.sec h4{margin:0 0 3px;font-size:14px;font-weight:600;color:var(--soft)}
-.sec p{margin:0}
-.sec ul{margin:0;padding-left:20px}
-.sec li+li{margin-top:3px}
-.err{border-left:4px solid var(--red);padding:6px 10px;background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:0 8px 8px 0}
-.err h4{color:var(--red)}
-.care{background:var(--warn);color:var(--warnInk);padding:7px 10px;border-radius:8px;font-size:15px}
-.photo{font-size:14px;color:var(--soft);font-style:italic}
-.log{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.sets{display:flex;gap:8px}
-.set{width:44px;height:44px;border-radius:50%;border:2px solid var(--soft);background:transparent;color:var(--ink);font:700 18px "Barlow Condensed",sans-serif;cursor:pointer}
-.set[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
-.log label{font-size:14px;color:var(--soft);display:flex;align-items:center;gap:6px;margin-left:auto}
-.log input{width:96px;font:16px Barlow,sans-serif;padding:9px 8px;border:1px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink)}
-.timer{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:10px;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:#1a1a1a;color:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3{margin:0;font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05}
+h1{font-style:italic;font-weight:800;text-transform:uppercase;font-size:30px}
+h2{font-weight:700;font-size:23px}
+#app{max-width:560px;margin:0 auto;min-height:100vh}
+.screen{min-height:100vh;display:flex;flex-direction:column;padding-bottom:64px}
+.sess{padding-bottom:110px}
+.pad{padding:18px}
+.col{display:flex;flex-direction:column;gap:14px}
+.center{text-align:center;align-items:center}
+.sub{font-size:14px;color:var(--soft)}
+.sub.ok{color:var(--green);display:flex;gap:6px;align-items:center}
+.lbl{font-size:14px;color:var(--soft);margin-bottom:6px}
+.hint{font-size:14px;color:var(--soft);margin:6px 0 0}
+.title{font-size:34px}
+.hello{display:flex;align-items:center;gap:12px}.hello h1{font-size:32px}
+.note{border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4;background:var(--surf);border:1px solid var(--line)}
+.note b{display:block;font:700 19px/1.15 "Barlow Condensed",sans-serif;margin-bottom:3px}
+.note.warn{background:var(--warn);color:var(--warnInk);border:0}.note.warn b{color:#ffe2a8}
+.note.blue{background:rgba(61,139,255,.16);color:#b9d4ff;border:0}
+.hero{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:80px;padding:0 18px;border:0;border-radius:14px;background:linear-gradient(135deg,#ff3b3b,#b5161b);box-shadow:0 8px 28px rgba(255,59,59,.35);color:#fff;text-align:left}
+.hero span{font:italic 800 30px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.hero small{font-size:15px}
+.hero.green{background:linear-gradient(135deg,#2ee88a,#19b866);box-shadow:0 8px 28px rgba(46,232,138,.3);color:#06140c}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats>div{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.stats b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif}.stats small{font-size:13px;color:var(--soft)}
+.r{color:var(--red)}.g{color:var(--green)}.b{color:var(--blue)}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ic{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:24px}
+.wk,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.wk span{font-size:12px;color:var(--soft)}
+.d{min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--soft);font-weight:600}
+.d.done{background:var(--green);border-color:var(--green);color:#06140c}
+.d.miss{border:2px dashed #ff8a7f;color:#ffb3ab}
+.d.rest{background:var(--line);border-color:var(--line);color:var(--ink)}
+.d.today{border:2px solid var(--ink);color:#fff}
+.d.future{border-color:var(--line2);color:var(--ink)}
+.d.sel{outline:3px solid var(--blue);outline-offset:1px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:5px}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend .done{background:var(--green)}.legend .miss{border:2px dashed #ff8a7f}.legend .rest{background:var(--line)}
+.detail{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:15px}
+.cycle{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.cycle button{border-radius:8px;padding:6px 2px;border:1px solid var(--line2);background:transparent;text-align:center}
+.cycle b{display:block;font:700 18px "Barlow Condensed",sans-serif}.cycle small{font-size:12px}
+.cycle .next{background:var(--red2);border-color:var(--red2);color:#fff}
+.cycle .last{background:rgba(46,232,138,.14);border-color:transparent;color:var(--green)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--surf2);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+.nav button{min-height:58px;border:0;border-top:3px solid transparent;background:transparent;color:var(--soft);font-weight:600}
+.nav button[aria-current]{color:var(--red);border-top-color:var(--red)}
+.nav.home button[aria-current]{color:var(--green);border-top-color:var(--green)}
+/* perfil */
+.top{padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--soft)}
+input{font:600 17px Barlow,sans-serif;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);color:var(--ink)}
+.grid2,.grid3,.grid4,.grid7{display:grid;gap:8px}.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}.grid7{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}.scrollx{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.pill{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:transparent;font-weight:600;font-size:15px;white-space:nowrap}
+.pill.sq{border-radius:10px;padding:0 4px}
+.pill.on{background:var(--red2);border-color:var(--red2);color:#fff}
+body.casa .pill.on{background:var(--green);border-color:var(--green);color:#06140c}
+.place{min-height:66px;border-radius:12px;border:2px solid var(--line2);background:var(--surf);font:700 21px/1.1 "Barlow Condensed",sans-serif}
+.place small{display:block;font:400 13px Barlow,sans-serif;color:var(--soft)}
+.place.on{border-color:var(--red);background:rgba(255,59,59,.16)}.place.on.green{border-color:var(--green);background:rgba(46,232,138,.12)}
+.acct{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--soft);border-top:1px solid var(--line);padding-top:12px}
+.linkbtn{background:none;border:0;color:var(--blue);font-weight:600;padding:10px 0;min-height:44px;text-align:left}
+.foot{padding:12px 18px 18px}
+.cta{width:100%;min-height:56px;border-radius:12px;border:0;background:var(--red2);color:#fff;font:600 18px Barlow,sans-serif}
+.cta.green{background:var(--green);color:#06140c}
+/* login */
+.login{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:56px 28px 32px;text-align:center;overflow:hidden}
+.glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 28%,rgba(255,59,59,.22),transparent 55%);pointer-events:none}
+.biglogo{position:relative;width:min(70vw,280px);height:auto}
+.brand{position:relative;font:italic 800 46px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin-top:8px}.brand span{color:var(--red)}
+.tag{position:relative;font:600 21px/1.3 Barlow,sans-serif;margin:16px 0 0}.tag .g{color:var(--green)}.tag .b{color:var(--blue)}
+.grow{flex-grow:1;min-height:40px}
+.google{position:relative;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:12px;min-height:60px;border-radius:14px;border:0;background:#fff;color:#1f1f1f;font:600 19px Barlow,sans-serif}
+.login .linkbtn{position:relative;text-align:center;color:var(--soft)}
+.safe{position:relative;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin:6px 0 0}.safe svg{color:var(--green)}
+/* sesión */
+.bar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;background:var(--surf2)}
+.bar h1{font-size:28px}
+.ctl{display:flex;gap:8px;padding:0 16px 12px;background:var(--surf2)}
+.seg{display:grid;grid-auto-flow:column;gap:6px;flex:1}.seg.sm{flex:none}
+.seg button{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--red2);border-color:var(--red2);color:#fff}
+.ex{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:12px;scroll-margin-top:12px}
+.exh{display:flex;gap:10px;align-items:flex-start}
+.num{flex:none;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 18px "Barlow Condensed",sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--soft)}
+.lastx{font-size:14px;color:var(--soft);margin-top:8px}
+.sug{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:15px;line-height:1.35;background:var(--line)}
+.sug.up{background:rgba(61,139,255,.18);color:#b9d4ff}.sug.down{background:var(--warn);color:var(--warnInk)}
+.sethead,.setrow{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr) 50px;gap:6px;align-items:center}
+.sethead{margin-top:10px;font-size:13px;color:var(--soft)}
+.setrow{margin-top:6px;border-radius:10px;transition:background .3s}
+.setrow input{text-align:center;padding:9px 4px;background:var(--bg)}
+.setrow.saved{background:rgba(46,232,138,.12)}
+.sl{font:700 18px "Barlow Condensed",sans-serif}
+.ck{width:50px;height:46px;border-radius:10px;border:2px solid var(--line2);background:transparent;color:var(--soft);display:grid;place-items:center}
+.ck[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#06140c}
+.setrow.walk{grid-template-columns:minmax(0,1fr) 96px 50px}
+.btn{min-height:46px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
+.mini{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--soft)}
+.ficha{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.ficha summary{min-height:40px;display:flex;align-items:center;color:var(--blue);font-weight:600;cursor:pointer}
+.ficha h4{margin:12px 0 3px;font-size:14px;color:var(--soft)}.ficha p,.ficha ul{margin:0}.ficha ul{padding-left:20px}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;border-radius:8px;overflow:hidden;margin-top:6px}
+.pics img{width:100%;height:auto;display:block;background:#000}
+.alt{font-size:14px;color:var(--soft);margin:8px 0 0}
+.err{border-left:4px solid var(--red);padding:6px 10px;margin-top:10px;background:rgba(255,59,59,.08);border-radius:0 8px 8px 0}.err h4{color:var(--red);margin-top:0}
+.care{background:var(--warn);color:var(--warnInk);padding:7px 10px;border-radius:8px;margin-top:10px!important}
+.timer{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surf2);border-top:1px solid var(--line)}
 .timer[hidden]{display:none}
-.timer .t{font:700 36px/1 "Barlow Condensed",sans-serif;min-width:70px;font-variant-numeric:tabular-nums}
-.timer .t:empty{display:none}
-.timer .lbl{margin-right:auto;line-height:1.25}
-.timer .lbl b{display:block;font-size:18px}
-.timer .lbl small{font-size:14px;color:#cfcdc6}
-.timer button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #555;background:#2a2a2a;color:#fff;font:600 16px Barlow,sans-serif;cursor:pointer}
-.timer button.go{background:#c8261b;border-color:#c8261b}
-.timer button[hidden]{display:none}
-.timer.done{background:#c8261b}
-.timer.done .lbl small{color:#fff}
-.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;color:#cfcdc6;font-size:15px}
-.ctl>span{margin-right:4px}
-.seg{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #555;background:#2a2a2a;color:#fff;font:600 16px Barlow,sans-serif;cursor:pointer}
-.seg[aria-pressed=true]{background:#c8261b;border-color:#c8261b}
-.how{margin:10px 0 0;font-size:15px;color:#e8e6df;max-width:70ch}
-.start{min-height:44px;padding:0 16px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);font:600 16px Barlow,sans-serif;cursor:pointer}
-.foot{margin-top:28px;font-size:14px;color:var(--soft);border-top:1px solid var(--line);padding-top:14px}
-.foot a{color:inherit}
-@media(max-width:600px){.head h3{font-size:24px}.log label{margin-left:0}}
-@media(prefers-reduced-motion:no-preference){.set{transition:background .15s}}
+.timer .t{font:italic 800 40px/1 "Barlow Condensed",sans-serif;color:var(--blue);min-width:76px;font-variant-numeric:tabular-nums}.timer .t:empty{display:none}
+.timer .lbl{margin:0 auto 0 0;line-height:1.25;color:var(--ink)}.timer .lbl b{display:block;font-size:17px}.timer .lbl small{font-size:14px;color:var(--soft)}
+.timer button{min-height:44px;padding:0 12px;white-space:nowrap;border-radius:8px;border:1px solid var(--line2);background:var(--surf);font-weight:600}
+.timer button.go{background:var(--red2);border-color:var(--red2);color:#fff}.timer button[hidden]{display:none}
+.timer.done{background:var(--red2)}.timer.done .lbl small{color:#fff}
+.toast{position:fixed;left:16px;right:16px;bottom:84px;z-index:7;max-width:528px;margin:0 auto;background:var(--green2);color:#fff;border-radius:10px;padding:11px 14px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.toast.bad{background:var(--red2)}.toast[hidden]{display:none}
+/* casa */
+.weekrows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.wr{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--line);font-size:15px}
+.wr b{width:34px;font:700 18px "Barlow Condensed",sans-serif}.wr span{flex:1}
+.wr em{font-style:normal;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px}
+.wr.done em{background:var(--green);color:#06140c}.wr.miss em{border:1px dashed #ff8a7f;color:#ffb3ab}.wr.today{border:2px solid var(--green)}.wr.today em{background:var(--ink);color:var(--bg)}
+.wr.rest{background:var(--surf2);border-color:transparent;color:var(--soft)}
+.now{background:linear-gradient(135deg,#0b7a43,#064a2a);color:#fff;padding:16px 18px}
+.now .sub{color:#d6f5e4}.now p{margin:6px 0 12px;font-size:15px}
+.nowrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.nowrow h2{font-size:30px}
+#htime{font:italic 800 54px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btnw{min-height:48px;border-radius:10px;border:0;background:#fff;color:var(--green2);font-weight:700}
+.btnw.ghost{background:transparent;border:1px solid rgba(255,255,255,.55);color:#fff;font-weight:600}
+.blk{border-radius:12px;padding:10px 12px;border:1px solid var(--line);background:var(--surf)}
+.blk.cur{border:2px solid var(--green)}.blk.past{opacity:.65;background:var(--surf2)}
+.bh{display:flex;justify-content:space-between;align-items:baseline}.bh h3{font-size:20px}.bh span{font-size:14px;color:var(--soft)}
+.blk p{margin:2px 0 0;font-size:14px;color:#b8c2cc}
+/* progreso */
+.kpi{display:flex;justify-content:space-between}.kpi small{display:block;font-size:13px;color:var(--soft)}.kpi b{font:700 28px/1.1 "Barlow Condensed",sans-serif}.kpi .rt{text-align:right}
+.chart{width:100%;height:auto;display:block;margin-top:8px}.chart line{stroke:var(--line)}.chart polyline{fill:none;stroke:var(--green);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.chart circle{fill:var(--green)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hist>div{display:flex;gap:8px;align-items:baseline;background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
+.hist span{flex:1}.hist em{font-style:normal;color:var(--soft);white-space:nowrap}
+.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:120px;margin-top:10px}
+.bars div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.bars i{display:block;width:100%;min-height:3px;border-radius:6px 6px 0 0;background:var(--green)}.bars small{font-size:12px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header class="top">
-  <h1>Rutina 5 días</h1>
-  <div class="proto">
-    <span><b>8–10 reps</b>, series según cada ficha</span>
-    <span>Baja en <b>3 s</b>, sube en 1–2 s</span>
-    <span>Peso en <b>lb</b>: con 10 reps en todas las series, sube 5–10 lb</span>
-    <span>Semanas 1–2: deja 1–2 reps en reserva. <b>Desde la semana 3: última serie al fallo</b></span>
-  </div>
-  <div class="ctl"><span>Descanso entre series</span><button class="seg" data-rest="90">1:30</button><button class="seg" data-rest="120">2:00</button></div>
-  <div class="ctl"><span>Orden</span><button class="seg" data-mode="ej">Por ejercicio</button><button class="seg" data-mode="ron">Por rondas</button></div>
-  <p class="how" id="how"></p>
-</header>
-<nav class="tabs" id="tabs" aria-label="Días"></nav>
-<main>
-  <div class="dayhead"><h2 id="dtitle"></h2><p id="dnote"></p></div>
-  <div class="grid" id="list"></div>
-  <div class="foot">
-    <p>Sábado y domingo: descanso. Ahí crece el músculo.</p>
-    <p>Antes del primer ejercicio: 5 min de bici o caminadora y 1–2 series ligeras de 10–12 reps. A las 4:45 am los discos de la columna están más hinchados tras dormir y toleran peor la carga; ese calentamiento no es opcional.</p>
-    <p>Fotos: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a> (yuhonas), licencia Unlicense, dominio público. Cada par muestra las dos posiciones del movimiento. Donde la foto difiere de cómo debes hacerlo, la ficha lo dice.</p>
-    <p>El peso se anota en libras (lb), como marcan las máquinas. Lo que ya habías anotado se conserva tal cual, sin convertir. Las series y el peso se guardan solo en este teléfono.</p>
-  </div>
-</main>
+<main id="app"><p class="pad">Cargando…</p></main>
 <div class="timer" id="timer" role="timer" aria-live="polite" hidden>
   <span class="t" id="tt"></span><span class="lbl"><b id="tl"></b><small id="ts"></small></span>
   <button id="tadd">+30 s</button><button id="tstop" class="go">Saltar</button>
 </div>
-<script>
-{
-const I='img/';
-const DAYS=[
-{id:'lunes',d:'Lun',t:'Torso A',name:'Lunes · Torso A',note:'Pecho, espalda, hombro, bíceps, tríceps',ex:[
-{n:'Press de pecho',eq:['maquina','barra','banco'],img:'Machine_Bench_Press',cap:'Máquina',alt:{img:'Barbell_Bench_Press_-_Medium_Grip',cap:'Opción con barra en banca plana'},
-aj:'Máquina: asiento a la altura que deje los agarres a la línea del esternón bajo (altura de los pezones). Barra: ojos justo bajo la barra, ganchos del rack a una altura que la saques con brazos casi extendidos; agarre un poco más ancho que los hombros, de modo que abajo los antebrazos queden verticales.',
-tec:['Junta y baja los omóplatos antes de empujar; mantenlos así toda la serie.','Codos a unos 45–60° del torso, nunca abiertos en cruz.','Con barra: baja a la parte baja del pecho y toca sin rebotar.'],
-er:'Codos abiertos a 90° con los hombros despegándose del respaldo. Así la carga se va a la articulación del hombro y no al pecho.',
-care:'Serie al fallo con barra solo con barras de seguridad o compañero. Si entrenas solo a esa hora, haz la serie al fallo en la máquina.'},
-{n:'Remo en máquina',eq:['maquina'],img:'Leverage_Iso_Row',cap:'Máquina con apoyo de pecho',alt:{img:'Seated_Cable_Rows',cap:'Si tu gimnasio solo tiene polea baja'},
-aj:'Asiento a la altura que los agarres queden frente al abdomen alto. Apoyo de pecho a una distancia en la que llegues a los agarres con brazos estirados y los omóplatos jalados hacia adelante.',
-tec:['Arranca jalando los hombros hacia atrás; los codos se mueven después.','Codos cerca del cuerpo, hasta que pasen la línea del torso. Pausa 1 s atrás.','El pecho no se despega del apoyo en ninguna rep.'],
-er:'Jalar solo con los brazos: los codos no pasan del torso y trabaja el bíceps, no la espalda.',
-care:'Espalda baja: en la versión de polea no te balancees hacia atrás; la máquina con apoyo de pecho protege más la zona lumbar.'},
-{n:'Press de hombro sentado',eq:['mancuernas','banco'],img:'Seated_Dumbbell_Press',cap:'Mancuernas',
-aj:'Banco con respaldo casi vertical (75–90°). Glúteos y espalda pegados al respaldo. Sube las mancuernas apoyándolas en los muslos y empujándolas con la rodilla, una a la vez.',
-tec:['Posición baja: mancuernas a la altura de las orejas, antebrazos verticales, codos un poco adelante del cuerpo.','Sube hasta casi juntar las mancuernas arriba sin chocarlas ni bloquear de golpe.','Abdomen apretado; la espalda baja no se despega del respaldo.'],
-er:'Arquear la espalda baja para subir más peso. Se vuelve un press inclinado y comprime la zona lumbar.',
-photo:'La foto usa un banco sin respaldo; usa uno con respaldo.'},
-{n:'Curl con barra',eq:['barra'],img:'Barbell_Curl',cap:'Barra recta',
-aj:'De pie, agarre al ancho de los hombros, palmas al frente. Si te molestan las muñecas, usa barra Z (EZ).',
-tec:['Codos pegados a los costados y quietos: solo se mueve el antebrazo.','Sube hasta que el antebrazo quede casi vertical y aprieta 1 s.','Baja en 3 s hasta extender casi por completo.'],
-er:'El columpio: balancear la cadera para subir la barra. Si al fallo ya no sube estricta, termina ahí.',
-care:'Espalda baja: rodillas un poco flexionadas y glúteos apretados; el balanceo carga la zona lumbar.'},
-{n:'Tríceps en polea',eq:['polea'],img:'Triceps_Pushdown',cap:'Polea alta, barra recta o V',
-aj:'Polea en la posición más alta. Párate a unos 30 cm de la torre, pies al ancho de cadera, torso apenas inclinado al frente.',
-tec:['Codos pegados a las costillas y fijos toda la serie.','Empuja hasta extender por completo y aprieta 1 s abajo.','Sube solo hasta que el antebrazo pase un poco la horizontal.'],
-er:'Codos que se abren o se van hacia adelante, y echarse encima de la barra para empujar con el peso del cuerpo.'}
-]},
-{id:'martes',d:'Mar',t:'Pierna A',name:'Martes · Pierna A',note:'Cuádriceps, femoral, pantorrilla',ex:[
-{n:'Prensa',eq:['maquina'],img:'Leg_Press',cap:'Prensa 45°',
-aj:'Pies al ancho de hombros, a la mitad de la plataforma o un poco más arriba, puntas ligeramente hacia afuera. Respaldo en la posición que abajo te deje llegar a 90° de rodilla sin que la cadera se levante.',
-tec:['Quita los seguros con las piernas casi extendidas, sin bloquear.','Baja hasta unos 90° de rodilla o hasta donde la cadera siga pegada al asiento.','Empuja con todo el pie, cargando el talón; rodillas en la línea de las puntas.'],
-er:'Bajar tanto que la pelvis se despega y la espalda baja se redondea. Ese es el punto donde la prensa lastima.',
-care:'Espalda baja y rodillas: tu profundidad termina donde la cadera se despega. Nunca bloquees las rodillas de golpe arriba con peso alto.'},
-{n:'Curl femoral acostado',eq:['maquina'],img:'Lying_Leg_Curls',cap:'Máquina',
-aj:'Rodilla alineada con el eje de giro de la máquina: el borde del banco queda justo arriba de la rótula. Rodillo apoyado arriba del talón, sobre el tendón de Aquiles, no en la pantorrilla.',
-tec:['Sujétate de las manijas y mantén la cadera pegada al banco.','Lleva el rodillo lo más cerca posible de los glúteos.','Baja en 3 s sin dejar caer el peso al final.'],
-er:'Levantar la cadera para ayudarte: pierdes tensión en el femoral y cargas la espalda baja.'},
-{n:'Extensión de cuádriceps',eq:['maquina'],img:'Leg_Extensions',cap:'Máquina',
-aj:'Respaldo de modo que la rodilla quede alineada con el eje de giro (casi siempre marcado en la máquina). Rodillo sobre la parte baja de la espinilla, justo arriba del tobillo.',
-tec:['Sujeta las manijas y deja los glúteos pegados al asiento.','Extiende hasta casi bloquear y aprieta 1 s arriba.','Baja controlado hasta unos 90°.'],
-er:'Patear rápido con impulso y despegar la cadera del asiento.',
-care:'Rodillas: si molesta abajo, no bajes más de 90° y reduce peso. Movimiento lento, sin tirones.'},
-{n:'Pantorrilla de pie',eq:['maquina'],img:'Standing_Calf_Raises',cap:'Máquina de pie',
-aj:'Hombreras a una altura que tengas que flexionar un poco las rodillas para entrar. Solo la punta del pie (la bola, bajo los dedos) sobre el escalón; el talón cuelga.',
-tec:['Rodillas casi extendidas y fijas: el movimiento es solo del tobillo.','Baja el talón al máximo estiramiento y sostén 1–2 s abajo.','Sube a la punta lo más alto posible y sostén 1 s.'],
-er:'Rebotar abajo y hacer medias repeticiones. La pantorrilla crece con el rango completo y la pausa abajo.',
-photo:'La foto está tomada por detrás; lo que importa es que el talón cuelgue libre del escalón.'}
-]},
-{id:'miercoles',d:'Mié',t:'Brazos',name:'Miércoles · Hombro y brazos',note:'Hombro posterior, bíceps, tríceps · 8 series',ex:[
-{n:'Pájaros en máquina',s:2,eq:['maquina'],img:'Reverse_Machine_Flyes',cap:'Máquina pec-deck al revés',
-aj:'Siéntate mirando al respaldo, pecho pegado a él. Asiento a la altura que los agarres queden a la línea de los hombros. Brazos de la máquina en la posición más adelantada.',
-tec:['Agarre neutro (palmas mirándose) y codos apenas flexionados y fijos.','Abre los brazos hacia atrás hasta la línea del cuerpo, no más.','Baja en 3 s sin dejar que las placas choquen.'],
-er:'Juntar los omóplatos y jalar con la espalda. El trabajo es del hombro posterior: los omóplatos casi no se mueven.'},
-{n:'Curl predicador',s:3,eq:['barra'],img:'Preacher_Curl',cap:'Barra Z (EZ) en banco Scott',
-aj:'Asiento a la altura que la axila quede pegada al borde superior del cojín. Agarre en la curva exterior de la barra Z, al ancho de hombros.',
-tec:['La parte de atrás del brazo no se despega del cojín.','Sube hasta que el antebrazo quede casi vertical, sin pasar de ahí.','Baja en 3 s hasta casi extender, sin soltar la tensión.'],
-er:'Dejar caer la barra abajo con el codo estirado de golpe. Ahí es donde se lesiona el bíceps.',
-care:'Codos: al fallo, no bloquees abajo; para la rep antes de extender por completo.'},
-{n:'Extensión de tríceps sobre la cabeza',s:3,eq:['polea'],img:'Triceps_Overhead_Extension_with_Rope',cap:'Polea con cuerda, de espaldas a la torre',
-aj:'Polea a la altura de la cabeza o un poco abajo. De espaldas a la torre, un pie adelante, torso inclinado al frente. Cuerda detrás de la nuca.',
-tec:['Codos junto a la cabeza apuntando al frente; no se mueven.','Extiende hasta estirar los brazos y abre la cuerda al final.','Regresa despacio hasta sentir el tríceps estirado.'],
-er:'Abrir los codos hacia los lados. Esta posición estira la cabeza larga del tríceps, la que más volumen da al brazo, solo si los codos se quedan cerrados.'}
-]},
-{id:'jueves',d:'Jue',t:'Torso B',name:'Jueves · Torso B',note:'Pecho alto, dorsal, hombro, brazos · brazos a 2 series: vienen del miércoles',ex:[
-{n:'Press inclinado',eq:['mancuernas','banco'],img:'Incline_Dumbbell_Press',cap:'Mancuernas, banco a 30°',
-aj:'Banco a unos 30° (2 o 3 muescas). Arriba de 45° el trabajo pasa del pecho al hombro. Siéntate con las mancuernas en los muslos y súbelas con un empujón de rodilla al recostarte.',
-tec:['Omóplatos juntos y abajo, pecho arriba.','Baja las mancuernas a los lados del pecho alto, codos a 45–60° del torso.','Sube en arco hacia el centro sin chocarlas.'],
-er:'Banco demasiado inclinado y recorrido corto: termina siendo un press de hombro a medias.'},
-{n:'Jalón al pecho',eq:['polea'],img:'Wide-Grip_Lat_Pulldown',cap:'Polea alta, barra larga',
-aj:'Almohadilla de muslos ajustada para que no te levantes del asiento. Agarre un poco más ancho que los hombros, palmas al frente.',
-tec:['Pecho arriba y torso apenas inclinado atrás (10–15°).','Lleva los codos hacia abajo y a los costados hasta que la barra toque el pecho alto.','Sube hasta estirar por completo los brazos y sentir el dorsal estirado.'],
-er:'Echarse muy atrás y jalar con el impulso del torso. Si necesitas balancearte, el peso es demasiado.',
-photo:'La foto usa un agarre más ancho y una inclinación mayor de lo recomendado.'},
-{n:'Elevaciones laterales',eq:['mancuernas'],img:'Side_Lateral_Raise',cap:'Mancuernas',
-aj:'De pie, mancuernas ligeras. Este ejercicio funciona con poco peso; si necesitas impulso, baja de peso.',
-tec:['Codos un poco flexionados y fijos; el codo guía, no la mano.','Sube hasta la altura de los hombros, ni más ni menos, con los brazos un poco adelante del cuerpo.','Baja en 3 s.'],
-er:'Encoger los hombros hacia las orejas al subir. El trapecio se roba el trabajo del deltoides.'},
-{n:'Curl martillo',s:2,eq:['mancuernas'],img:'Hammer_Curls',cap:'Mancuernas',
-aj:'De pie, palmas mirándose entre sí (agarre neutro) todo el recorrido.',
-tec:['Codos fijos a los costados.','Sube hasta que la mancuerna llegue cerca del hombro sin que el codo avance.','Ambos brazos a la vez o alternando; baja en 3 s.'],
-er:'Girar la muñeca o balancear el torso. Este ejercicio da grosor al brazo (braquial) solo si el codo se queda quieto.'},
-{n:'Press francés',s:2,eq:['barra','banco'],img:'Lying_Triceps_Press',cap:'Barra Z (EZ) en banco plano',
-aj:'Acostado en banco plano. Barra Z tomada en la curva interior (agarre cerrado). Brazos verticales arriba, o un poco inclinados hacia tu cabeza.',
-tec:['Solo se doblan los codos; la parte de arriba del brazo no se mueve.','Baja la barra hacia la frente o justo detrás de la cabeza.','Codos apuntando al techo, sin abrirse hacia los lados.'],
-er:'Abrir los codos y mover los hombros: se convierte en un press y deja de aislar el tríceps.',
-care:'Codos: calienta con una serie ligera. En la serie al fallo baja la barra detrás de la cabeza, no a la frente, para tener salida segura.'}
-]},
-{id:'viernes',d:'Vie',t:'Pierna B',name:'Viernes · Pierna B',note:'Cuádriceps, glúteo, femoral, pantorrilla',ex:[
-{n:'Sentadilla hack',eq:['maquina','barra'],img:'Hack_Squat',cap:'Máquina hack',alt:{img:'Barbell_Squat',cap:'Opción libre con barra en rack'},
-aj:'Hack: espalda completa pegada al respaldo, hombreras firmes. Pies al ancho de hombros a media plataforma; más arriba carga más glúteo, más abajo más cuádriceps y más rodilla. Libre: barra sobre el trapecio, no en el cuello; rack a la altura media del pecho; barras de seguridad justo debajo de tu punto más bajo.',
-tec:['Antes de bajar: toma aire y aprieta el abdomen.','Baja hasta que los muslos queden paralelos al piso, cadera atrás, pecho arriba.','Rodillas en la línea de las puntas; empuja con todo el pie.'],
-er:'Rodillas que se cierran hacia adentro al subir, o talones que se despegan del piso.',
-care:'Espalda baja y rodillas: haz la serie al fallo en la máquina hack. La libre al fallo, solo con barras de seguridad puestas.'},
-{n:'Hip thrust',eq:['barra','banco'],img:'Barbell_Hip_Thrust',cap:'Barra con espalda en banco',
-aj:'Borde del banco justo debajo de los omóplatos. Barra sobre el hueso de la cadera con almohadilla. Pies al ancho de cadera, a una distancia en la que arriba las espinillas queden verticales.',
-tec:['Barbilla metida, mirada al frente, no al techo.','Empuja con los talones hasta que el torso quede paralelo al piso.','Arriba aprieta los glúteos 1 s con las costillas abajo.'],
-er:'Arquear la espalda baja arriba en lugar de terminar con el glúteo. Si sientes la zona lumbar, ese es el error.',
-care:'Espalda baja: el arco lumbar arriba es lo que la lastima; termina el movimiento con la pelvis, no con la columna.',
-photo:'La foto no muestra almohadilla en la barra; úsala.'},
-{n:'Curl femoral sentado',eq:['maquina'],img:'Seated_Leg_Curl',cap:'Máquina',
-aj:'Respaldo para que la rodilla quede alineada con el eje de giro. Rodillo inferior detrás del tobillo, arriba del talón. Almohadilla superior bajada firme sobre los muslos, justo arriba de las rodillas.',
-tec:['Inclina un poco el torso al frente: estira más el femoral.','Flexiona hasta el máximo y sostén 1 s.','Baja en 3 s hasta casi extender.'],
-er:'Dejar floja la almohadilla de los muslos: las piernas se levantan y la cadera hace parte del trabajo.'},
-{n:'Pantorrilla sentado',eq:['maquina'],img:'Seated_Calf_Raise',cap:'Máquina sentado',
-aj:'Almohadilla sobre los muslos, justo arriba de las rodillas, no sobre la rótula. Punta del pie en el escalón. Quita el seguro con la palanca después de subir el talón.',
-tec:['Baja al máximo estiramiento y sostén 2 s.','Sube lo más alto posible.','Repeticiones lentas: sentado trabaja el sóleo, que complementa a la de pie.'],
-er:'Rebotar y hacer recorrido corto. Con rodilla doblada el músculo responde a la pausa, no al peso.'}
-]}
-];
-const CH={maquina:'Máquina',barra:'Barra',mancuernas:'Mancuernas',polea:'Polea',banco:'Banco'};
-const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-const pair=(id,n)=>`<div class="pics"><figure><img src="${I+id}_0.jpg" alt="${esc(n)}, posición 1" loading="lazy" width="480" height="320"><figcaption>1</figcaption></figure><figure><img src="${I+id}_1.jpg" alt="${esc(n)}, posición 2" loading="lazy" width="480" height="320"><figcaption>2</figcaption></figure></div>`;
-const IDS=DAYS.map(d=>d.id);
-let REST=+LS.get('rest')||90,MODE=LS.get('mode')||'ej';
-const HOW={ej:'Haz las series de un ejercicio y toca cada círculo al terminar. Entre series corre el descanso. Al marcar la última, no hay descanso: pasa al siguiente ejercicio.',ron:'Haz un ejercicio, pasa directo al siguiente y así hasta completar la ronda. El descanso corre solo cuando marcas el último ejercicio de la ronda.'};
-const syncCtl=()=>{document.querySelectorAll('[data-rest]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.rest===REST));document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===MODE));document.getElementById('how').textContent=HOW[MODE]};
-document.querySelector('.top').addEventListener('click',ev=>{const b=ev.target.closest('.seg');if(!b)return;if(b.dataset.rest){REST=+b.dataset.rest;LS.set('rest',REST)}if(b.dataset.mode){MODE=b.dataset.mode;LS.set('mode',MODE)}syncCtl()});
-const cardio=(day,done)=>{const k=day.id+'w',s=(done[k]||[]).includes(1),m=+LS.get('walk-min')||10;
-return `<article class="ex"><div class="body"><div class="head"><span class="num">${day.ex.length+1}</span><div><h3>Cardio: caminata</h3><div class="chips"><span class="chip c-maquina">Caminadora o pista</span></div></div></div>
-<div class="sec"><h4>Ritmo</h4><p>Paso normal, sin trotar ni correr. Debes poder platicar sin ahogarte. Va al final: si el tiempo aprieta, se acorta.</p></div>
-<div class="log"><button class="start" data-walk>Iniciar caminata</button><label for="walkmin">Minutos <input id="walkmin" inputmode="numeric" value="${m}"></label><button class="set" data-k="${k}" data-n="1" data-cardio aria-pressed="${s}" aria-label="Caminata hecha">✓</button></div></div></article>`};
-const tabs=document.getElementById('tabs'),list=document.getElementById('list');
-tabs.innerHTML=DAYS.map(d=>`<a href="#${d.id}" data-id="${d.id}"><span>${d.d}</span><small>${d.t}</small></a>`).join('');
-const render=id=>{
-  const day=DAYS.find(d=>d.id===id)||DAYS[0];
-  for(const a of tabs.children)a.toggleAttribute('aria-current',false),a.dataset.id===day.id&&a.setAttribute('aria-current','page');
-  document.getElementById('dtitle').textContent=day.name;
-  document.getElementById('dnote').textContent=day.note;
-  const done=JSON.parse(LS.get('sets-'+day.id+'-'+today())||'{}');
-  list.innerHTML=day.ex.map((e,i)=>{
-    const k=day.id+i,s=done[k]||[];
-    return `<article class="ex">${pair(e.img,e.n)}${e.alt?`<div class="alt">${esc(e.alt.cap)}</div>${pair(e.alt.img,e.n)}`:''}
-    <div class="body"><div class="head"><span class="num">${i+1}</span><div><h3>${esc(e.n)}</h3>
-    <div class="chips"><span class="ser">${e.s||3} series</span>${e.eq.map(q=>`<span class="chip c-${q}">${CH[q]}</span>`).join('')}</div></div></div>
-    <div class="sec"><h4>Ajuste</h4><p>${esc(e.aj)}</p></div>
-    <div class="sec"><h4>Técnica</h4><ul>${e.tec.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
-    <div class="sec err"><h4>Error más común</h4><p>${esc(e.er)}</p></div>
-    ${e.care?`<div class="sec care">${esc(e.care)}</div>`:''}
-    ${e.photo?`<p class="sec photo">${esc(e.photo)}</p>`:''}
-    <div class="log"><div class="sets">${Array.from({length:e.s||3},(_,j)=>j+1).map(n=>`<button class="set" data-k="${k}" data-n="${n}" aria-pressed="${s.includes(n)}" aria-label="Serie ${n}">${n}</button>`).join('')}</div>
-    <label for="w-${k}">Peso (lb) <input id="w-${k}" data-w="${k}" inputmode="decimal" placeholder="lb" value="${esc(LS.get('w-'+k)||'')}"></label></div></div></article>`}).join('')+cardio(day,done);
-  list.onclick=ev=>{
-    if(ev.target.closest('[data-walk]')){const m=Math.max(1,Math.min(90,+document.getElementById('walkmin').value||10));LS.set('walk-min',m);countdown(m*60,'Caminata','Paso normal, sin correr','Caminata terminada','Marca el ✓ y listo');return}
-    const b=ev.target.closest('.set');if(!b)return;
-    const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);
-    const key='sets-'+day.id+'-'+today(),cur=JSON.parse(LS.get(key)||'{}'),arr=new Set(cur[b.dataset.k]||[]),n=+b.dataset.n;
-    on?arr.add(n):arr.delete(n);cur[b.dataset.k]=[...arr];LS.set(key,JSON.stringify(cur));
-    if(!on)return;
-    LS.set('lastday',day.id);LS.set('lastdate',today());
-    if(b.hasAttribute('data-cardio')){stopT();tm.hidden=true;return}
-    afterMark(day,+b.dataset.k.slice(day.id.length),n,cur)};
-  list.oninput=ev=>{const w=ev.target.dataset.w;if(w)LS.set('w-'+w,ev.target.value)};
-};
-const seed=()=>{try{let best=null;for(let i=0;i<localStorage.length;i++){const m=/^sets-(\w+)-(\d+)-(\d+)-(\d+)$/.exec(localStorage.key(i));if(!m||!IDS.includes(m[1]))continue;const v=JSON.parse(localStorage.getItem(localStorage.key(i))||'{}');if(!Object.values(v).some(a=>a.length))continue;const t=Date.UTC(+m[2],+m[3]-1,+m[4]);if(!best||t>best.t||(t===best.t&&IDS.indexOf(m[1])>IDS.indexOf(best.id)))best={t,id:m[1],d:m[2]+'-'+m[3]+'-'+m[4]}}if(best){LS.set('lastday',best.id);LS.set('lastdate',best.d)}}catch(e){}};
-if(!LS.get('lastday'))seed();
-const pick=()=>{const h=location.hash.slice(1);if(IDS.includes(h))return h;const l=LS.get('lastday');if(IDS.includes(l))return LS.get('lastdate')===today()?l:IDS[(IDS.indexOf(l)+1)%IDS.length];return 'lunes'};
-const tm=document.getElementById('timer'),tt=document.getElementById('tt'),tl=document.getElementById('tl'),ts=document.getElementById('ts'),tadd=document.getElementById('tadd'),tstop=document.getElementById('tstop');
-let end=0,iv=null,DL='',DS='';
-const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-function stopT(){clearInterval(iv);iv=null}
-function tick(){const r=Math.max(0,Math.round((end-Date.now())/1000));tt.textContent=fmt(r);if(r===0){stopT();tm.classList.add('done');tt.textContent='';tl.textContent=DL;ts.textContent=DS;tadd.hidden=true;tstop.textContent='Ok';try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}}
-function countdown(sec,l,s,dl,ds){stopT();DL=dl;DS=ds;end=Date.now()+sec*1000;tm.hidden=false;tm.classList.remove('done');tl.textContent=l;ts.textContent=s;tadd.hidden=false;tstop.textContent='Saltar';iv=setInterval(tick,250);tick()}
-function note(l,s){stopT();tm.hidden=false;tm.classList.remove('done');tt.textContent='';tl.textContent=l;ts.textContent=s;tadd.hidden=true;tstop.textContent='Ok'}
-tstop.onclick=()=>{stopT();tm.hidden=true;tm.classList.remove('done')};
-tadd.onclick=()=>{end+=30000;tick()};
-const goto=j=>{const el=list.children[Math.min(j,list.children.length-1)];el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})};
-function afterMark(day,i,n,cur){
-  const e=day.ex[i],S=x=>x.s||3;
-  if(MODE==='ej'){
-    if(n<S(e))return countdown(REST,'Descanso','Después: serie '+(n+1)+' de '+S(e)+' · '+e.n,'Descanso terminado','Haz la serie '+(n+1)+' de '+e.n);
-    const nx=day.ex[i+1];goto(i+1);
-    return note('Ejercicio terminado',nx?'Sigue con: '+nx.n+'. Sin descanso largo.':'Sigue con la caminata');
-  }
-  const has=j=>(cur[day.id+j]||[]).includes(n);
-  for(let k=1;k<day.ex.length;k++){const j=(i+k)%day.ex.length;if(S(day.ex[j])>=n&&!has(j)){goto(j);return note('Ronda '+n+': sigue con',day.ex[j].n)}}
-  const mx=Math.max(...day.ex.map(S));
-  if(n<mx){const f=day.ex.findIndex(x=>S(x)>=n+1);return countdown(REST,'Descanso','Después: ronda '+(n+1)+', empieza con '+day.ex[f].n,'Descanso terminado','Empieza la ronda '+(n+1)+': '+day.ex[f].n)}
-  goto(day.ex.length);return note('Rondas completas','Sigue con la caminata');
-}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-let wl=null;const keepOn=async()=>{try{if(navigator.wakeLock&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(e){}};
-addEventListener('click',()=>{if(!wl||wl.released)keepOn()},{once:true});document.addEventListener('visibilitychange',()=>{wl=null;if(document.visibilityState==='visible')keepOn()});
-syncCtl();
-addEventListener('hashchange',()=>{render(pick());scrollTo(0,0)});
-render(pick());
-}
-</script>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -99,25 +99,54 @@ export function suggestion(rec, ex, abs) {
 }
 
 // ---------- Calendario de asistencia ----------
+// Sin días fijos: cada semana (lun–dom) tienes 7 − N días de descanso para usar cuando quieras.
+// Un día pasado sin entrenar cuenta como descanso mientras quede descanso en esa semana; después, como falta.
 // estado por día: done | miss | rest | today | future | none
-export function monthGrid(sessions, plan, profile, year, month, today) {
+export function dayStatus(sessions, plan, profile, today) {
   const trained = new Set(sessionList(sessions, plan).filter(counted).map(s => s.date));
-  const planned = new Set(profile.trainDays || []);
-  const start = profile.startDate || today;
+  const per = +profile.daysPerWeek || (profile.trainDays || []).length || 5;
+  const budget = Math.max(0, 7 - per), start = profile.startDate || today;
+  const memo = {};
+  return date => {
+    if (memo[date]) return memo[date];
+    let st;
+    if (trained.has(date)) st = 'done';
+    else if (date === today) st = 'today';
+    else if (date > today) st = 'future';
+    else if (date < start) st = 'none';
+    else {
+      const mon = addDays(date, -weekdayIdx(date));
+      let used = 0;
+      for (let d = mon; d < date; d = addDays(d, 1)) if (d >= start && !trained.has(d)) used++;
+      st = used < budget ? 'rest' : 'miss';
+    }
+    return (memo[date] = st);
+  };
+}
+
+export function monthGrid(sessions, plan, profile, year, month, today) {
+  const status = dayStatus(sessions, plan, profile, today);
   const first = new Date(year, month, 1), n = new Date(year, month + 1, 0).getDate();
   const cells = [];
   for (let i = 0; i < (first.getDay() + 6) % 7; i++) cells.push(null);
   for (let d = 1; d <= n; d++) {
     const date = year + '-' + pad(month + 1) + '-' + pad(d);
-    let st = 'none';
-    if (trained.has(date)) st = 'done';
-    else if (date === today) st = 'today';
-    else if (date > today) st = planned.has(weekdayIdx(date)) ? 'future' : 'none';
-    else if (date >= start && planned.has(weekdayIdx(date))) st = 'miss';
-    else if (date >= start) st = 'rest';
-    cells.push({ d, date, st, today: date === today });
+    cells.push({ d, date, st: status(date), today: date === today });
   }
   return cells;
+}
+
+// Reparte lo que falta de la semana entre hoy y el domingo, dejando descansos intercalados.
+export function weekPlan(sessions, plan, profile, today) {
+  const per = +profile.daysPerWeek || 5, status = dayStatus(sessions, plan, profile, today);
+  const mon = addDays(today, -weekdayIdx(today));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+  const done = days.filter(d => status(d) === 'done').length;
+  const left = days.filter(d => d >= today && status(d) !== 'done');
+  const need = Math.min(left.length, Math.max(0, per - done));
+  const pick = new Set();
+  for (let i = 0; i < need; i++) pick.add(left[Math.floor(i * left.length / need)]);
+  return days.map(d => ({ date: d, st: status(d), train: pick.has(d) }));
 }
 
 export function weekCount(sessions, plan, today) {

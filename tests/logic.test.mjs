@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey } from '../js/logic.js';
+import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan } from '../js/logic.js';
 import { EX_BY_ID } from '../js/data.js';
 
 const S = (id, date, dayIdx, sets = { Leg_Press: [{ w: 270, r: 10, done: true }] }) => ({ id, plan: 'gym', date, dayIdx, sets, startedAt: 1 });
@@ -56,12 +56,25 @@ test('migración v1: series por fecha y último peso', () => {
   assert.deepEqual(seeds, { Machine_Bench_Press: { w: 150 } });
 });
 
-test('calendario marca entrenado, falta y descanso', () => {
+test('calendario sin días fijos: descansos de la semana primero, luego faltas', () => {
   const ss = { a: S('a', '2026-12-07', 0) };
-  const g = monthGrid(ss, 'gym', { trainDays: [0, 1, 2, 3, 4], startDate: '2026-12-01' }, 2026, 11, '2026-12-11');
+  const g = monthGrid(ss, 'gym', { daysPerWeek: 5, startDate: '2026-12-01' }, 2026, 11, '2026-12-11');
   const at = d => g.find(c => c && c.d === d).st;
-  assert.equal(at(7), 'done'); assert.equal(at(8), 'miss'); assert.equal(at(6), 'rest'); assert.equal(at(11), 'today'); assert.equal(at(14), 'future');
+  // semana 7–13: entrenó lunes; martes y miércoles son sus 2 descansos; jueves falta
+  assert.equal(at(7), 'done'); assert.equal(at(8), 'rest'); assert.equal(at(9), 'rest'); assert.equal(at(10), 'miss');
+  assert.equal(at(11), 'today'); assert.equal(at(14), 'future');
+  // semana 1–6 sin entrenar: 2 descansos y luego faltas
+  assert.equal(at(1), 'rest'); assert.equal(at(2), 'rest'); assert.equal(at(3), 'miss');
   assert.equal(g[0], null); // 1 de dic 2026 es martes
+});
+
+test('plan de la semana reparte lo que falta con descansos intercalados', () => {
+  const ss = { a: S('a', '2026-12-07', 0) };
+  const w = weekPlan(ss, 'gym', { daysPerWeek: 5, startDate: '2026-12-01' }, '2026-12-11');
+  // faltan 4 sesiones y quedan 3 días (vie, sáb, dom): entrenar los 3
+  assert.deepEqual(w.filter(d => d.train).map(d => d.date), ['2026-12-11', '2026-12-12', '2026-12-13']);
+  const w2 = weekPlan({}, 'gym', { daysPerWeek: 3, startDate: '2026-12-01' }, '2026-12-07');
+  assert.deepEqual(w2.filter(d => d.train).map(d => d.date), ['2026-12-07', '2026-12-09', '2026-12-11']);
 });
 
 test('casa: ciclo de 5 días alterna aeróbicos y caminata', () => {

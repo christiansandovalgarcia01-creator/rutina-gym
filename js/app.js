@@ -1,8 +1,8 @@
 // Interfaz de la app. Vistas: login, perfil, inicio, sesion, progreso.
 // Todo se dibuja con plantillas; los eventos van por data-act (delegación).
 import * as store from './store.js';
-import { GYM_DAYS, EX_BY_ID, EQUIP_LABEL, HOME_SESSIONS, HOME_CYCLE, WEEKDAYS, SUGGESTED_DAYS } from './data.js';
-import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, lastCounted } from './logic.js';
+import { GYM_DAYS, EX_BY_ID, EQUIP_LABEL, HOME_SESSIONS, HOME_CYCLE, WEEKDAYS } from './data.js';
+import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, lastCounted, weekPlan } from './logic.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +61,7 @@ function viewLogin() {
 
 // ---------- Perfil ----------
 function viewPerfil() {
-  const p = ui.draft || (ui.draft = Object.assign({ name: '', age: '', height: '', weight: '', goal: 'Volumen', place: 'gym', equipment: [], daysPerWeek: 5, trainDays: SUGGESTED_DAYS[5] }, P()));
+  const p = ui.draft || (ui.draft = Object.assign({ name: '', age: '', height: '', weight: '', goal: 'Volumen', place: 'gym', equipment: [], daysPerWeek: 5 }, P()));
   const gym = p.place !== 'casa';
   const goals = gym ? ['Volumen', 'Fuerza', 'Bajar grasa', 'Condición'] : ['Bajar grasa', 'Condición', 'Tonificar', 'Salud'];
   const equip = gym ? ['Máquinas', 'Barra', 'Mancuernas', 'Poleas', 'Banco'] : ['Banco o step', 'Mancuernas ligeras', 'Calle para caminar', 'Caminadora', 'Ligas'];
@@ -86,8 +86,7 @@ function viewPerfil() {
       <div><div class="lbl">Objetivo</div><div class="pills">${goals.map(g => `<button class="pill ${p.goal === g ? 'on' : ''}" data-act="goal" data-v="${esc(g)}" aria-pressed="${p.goal === g}">${esc(g)}</button>`).join('')}</div></div>
       <div><div class="lbl">Equipo que tienes</div><div class="pills">${equip.map(e => { const on = (p.equipment || []).includes(e); return `<button class="pill ${on ? 'on' : ''}" data-act="equip" data-v="${esc(e)}" aria-pressed="${on}">${esc(e)}</button>`; }).join('')}</div>
         ${!gym ? '<p class="hint">Si algo no funciona (por ejemplo la caminadora), no lo marques: la rutina usa caminata afuera.</p>' : ''}</div>
-      <div><div class="lbl">Días por semana</div><div class="grid4">${[3, 4, 5, 6].map(n => `<button class="pill sq ${+p.daysPerWeek === n ? 'on' : ''}" data-act="perweek" data-v="${n}" aria-pressed="${+p.daysPerWeek === n}">${n}</button>`).join('')}</div></div>
-      <div><div class="lbl">¿Qué días? (los demás son descanso)</div><div class="grid7">${WEEKDAYS.map((w, i) => { const on = (p.trainDays || []).includes(i); return `<button class="pill sq ${on ? 'on' : ''}" data-act="wday" data-v="${i}" aria-pressed="${on}">${w}</button>`; }).join('')}</div>
+      <div><div class="lbl">¿Cuántos días por semana vas a entrenar?</div><div class="grid5">${[2, 3, 4, 5, 6].map(n => `<button class="pill sq ${+p.daysPerWeek === n ? 'on' : ''}" data-act="perweek" data-v="${n}" aria-pressed="${+p.daysPerWeek === n}">${n}</button>`).join('')}</div>
         <p class="hint">${restHint(p)}</p></div>
       ${u ? `<div class="acct"><div>Cuenta: <b>${esc(u.email || '')}</b></div><button class="linkbtn" data-act="signout">Cerrar sesión</button></div>`
           : store.cloudEnabled ? `<div class="acct"><div>Sin cuenta: tus datos están solo en este teléfono.</div><button class="linkbtn" data-act="signin">Entrar con Google</button></div>` : ''}
@@ -96,11 +95,9 @@ function viewPerfil() {
     ${isNew ? '' : nav('perfil')}</section>`;
 }
 function restHint(p) {
-  const d = (p.trainDays || []).length;
-  if (!d) return 'Elige al menos 2 días.';
-  const rest = 7 - d;
-  if (p.place === 'casa') return `${d} días de ejercicio y ${rest} de descanso. ${d >= 4 ? 'Se alternan aeróbicos y caminata para que el cuerpo se recupere.' : 'Todos de aeróbicos, con descanso entre ellos.'}`;
-  return `${d} días de pesas y ${rest} de descanso. Si faltas un día, la app sigue con el que toca.`;
+  const d = +p.daysPerWeek || 5, rest = 7 - d;
+  const extra = p.place === 'casa' ? (d >= 4 ? ' Se alternan aeróbicos y caminata.' : ' Todos de aeróbicos.') : '';
+  return `${d} días de entrenamiento y ${rest} de descanso por semana. Sin días fijos: entrena cuando puedas y la app ajusta la semana.${extra}`;
 }
 
 // ---------- Calendario ----------
@@ -138,7 +135,7 @@ function viewInicio() {
     ${head(longDate(t), 'Hola, ' + name)}
     ${a ? `<div class="note ${a.tone}"><b>${esc(a.head)}</b>${esc(a.body)}</div>` : ''}
     <button class="hero" data-act="startgym" data-v="${idx}"><span>${cur && doneSets(cur) ? 'Seguir con mi entrenamiento' : 'Voy a entrenar hoy'}</span><small>${esc(day.name)} · ${day.ex.length} ejercicios + caminata</small></button>
-    <div class="stats"><div><b class="r">${weekCount(D().sessions, 'gym', t)} de ${(p.trainDays || []).length || 5}</b><small>esta semana</small></div><div><b class="g">${sessionList(D().sessions, 'gym').filter(counted).length}</b><small>sesiones en total</small></div></div>
+    <div class="stats"><div><b class="r">${weekCount(D().sessions, 'gym', t)} de ${+p.daysPerWeek || 5}</b><small>esta semana</small></div><div><b class="g">${sessionList(D().sessions, 'gym').filter(counted).length}</b><small>sesiones en total</small></div></div>
     ${calendar()}
     <div><div class="lbl">Tu ciclo · se repite en orden. Toca otro día si hoy quieres cambiar.</div>
     <div class="cycle">${GYM_DAYS.map(d => `<button class="${d.idx === idx ? 'next' : last && d.idx === last.dayIdx ? 'last' : ''}" data-act="startgym" data-v="${d.idx}"><b>Día ${d.idx + 1}</b><small>${esc(d.short)}</small></button>`).join('')}</div></div>
@@ -146,26 +143,22 @@ function viewInicio() {
 }
 
 function homeWeek(p, t) {
-  const cyc = HOME_CYCLE[(p.trainDays || []).length] || HOME_CYCLE[5];
-  const mon = addDays(t, -weekdayIdx(t));
+  const per = +p.daysPerWeek || 5, cyc = HOME_CYCLE[per] || HOME_CYCLE[5];
   const done = {}; sessionList(D().sessions, 'casa').filter(counted).forEach(s => { done[s.date] = s; });
-  let { pos } = nextHomeKey(D().sessions, t, (p.trainDays || []).length);
-  const rows = [];
-  for (let i = 0; i < 7; i++) {
-    const date = addDays(mon, i), planned = (p.trainDays || []).includes(i);
-    if (done[date]) { rows.push({ d: WEEKDAYS[i], what: HOME_SESSIONS[done[date].key].name, tag: 'Hecho', k: 'done' }); continue; }
-    if (!planned) { rows.push({ d: WEEKDAYS[i], what: 'Descanso', tag: '', k: 'rest' }); continue; }
-    if (date < t && date < (p.startDate || t)) { rows.push({ d: WEEKDAYS[i], what: 'Antes de empezar', tag: '', k: 'rest' }); continue; }
-    if (date < t) { rows.push({ d: WEEKDAYS[i], what: 'Tocaba ejercicio', tag: 'Faltó', k: 'miss' }); continue; }
-    const key = cyc[pos % cyc.length]; pos++;
-    const hs = HOME_SESSIONS[key];
-    rows.push({ d: WEEKDAYS[i], what: hs.name + ' · ' + hs.min + ' min', tag: date === t ? 'Hoy' : '', k: date === t ? 'today' : 'plan' });
-  }
-  return rows;
+  let { pos } = nextHomeKey(D().sessions, t, per);
+  return weekPlan(D().sessions, 'casa', p, t).map((x, i) => {
+    const d = WEEKDAYS[i];
+    if (done[x.date]) return { d, what: HOME_SESSIONS[done[x.date].key].name, tag: 'Hecho', k: 'done' };
+    if (x.st === 'none') return { d, what: 'Antes de empezar', tag: '', k: 'rest' };
+    if (x.date < t) return x.st === 'miss' ? { d, what: 'Sin ejercicio', tag: 'Faltó', k: 'miss' } : { d, what: 'Descanso', tag: '', k: 'rest' };
+    if (!x.train) return { d, what: 'Descanso sugerido', tag: '', k: 'rest' };
+    const hs = HOME_SESSIONS[cyc[pos++ % cyc.length]];
+    return { d, what: hs.name + ' · ' + hs.min + ' min', tag: x.date === t ? 'Hoy' : '', k: x.date === t ? 'today' : 'plan' };
+  });
 }
 
 function viewInicioCasa(t, name) {
-  const p = P(), per = (p.trainDays || []).length || 5;
+  const p = P(), per = +p.daysPerWeek || 5;
   const { key } = nextHomeKey(D().sessions, t, per), hs = HOME_SESSIONS[key];
   const a = absenceText(absence(D().sessions, 'casa', t), 'casa');
   const feel = sessionList(D().sessions, 'casa').filter(s => s.finished && !HOME_SESSIONS[s.key].walk).slice(-2).map(s => s.feel);
@@ -177,7 +170,7 @@ function viewInicioCasa(t, name) {
     <button class="hero green" data-act="starthome" data-v="${key}"><span>Voy a entrenar hoy</span><small>${esc(hs.name)} · ${hs.min} min${hs.walk ? ' · afuera' : ' · banco y mancuernas'}</small></button>
     <div class="stats"><div><b class="g">${weekCount(D().sessions, 'casa', t)} de ${per}</b><small>esta semana</small></div><div><b class="b">${mins}</b><small>minutos esta semana</small></div></div>
     ${tooEasy ? '<div class="note blue"><b>Ya se te hace fácil</b>Es momento de subir: mancuernas de 2 a 3 lb, o repite el bloque de cardio una vez más.</div>' : ''}
-    <div class="card"><h2>Tu semana</h2><p class="hint">Los descansos los sugiere la app según tus días. Puedes cambiarlos en Perfil.</p>
+    <div class="card"><h2>Tu semana</h2><p class="hint">Si hoy no puedes, no pasa nada: la app recorre lo que falta a los días que quedan.</p>
       <div class="weekrows">${homeWeek(p, t).map(r => `<div class="wr ${r.k}"><b>${r.d}</b><span>${esc(r.what)}</span>${r.tag ? `<em>${r.tag}</em>` : ''}</div>`).join('')}</div></div>
     ${calendar()}
     <div class="note warn"><b>Mancuernas ligeras</b>Sirven para el ritmo, no para fuerza. Cuando 20 reps se sientan fáciles, marca "Fácil" al terminar y la app te dirá cuándo subir.</div>
@@ -312,7 +305,7 @@ function afterMark(s, exId, n) {
 
 // ---------- Sesión en casa ----------
 function ensureHomeSession(key) {
-  const t = today(), per = (P().trainDays || []).length || 5;
+  const t = today(), per = +P().daysPerWeek || 5;
   let s = sessionList(D().sessions, 'casa').find(x => x.date === t && x.key === key && !x.finished);
   if (!s) {
     const n = nextHomeKey(D().sessions, t, per);
@@ -426,11 +419,9 @@ document.addEventListener('click', async ev => {
     case 'place': d.place = v; d.goal = v === 'gym' ? 'Volumen' : 'Bajar grasa'; d.equipment = []; return render();
     case 'goal': d.goal = v; return render();
     case 'equip': d.equipment = (d.equipment || []).includes(v) ? d.equipment.filter(x => x !== v) : [...(d.equipment || []), v]; return render();
-    case 'perweek': d.daysPerWeek = +v; d.trainDays = SUGGESTED_DAYS[+v].slice(); return render();
-    case 'wday': { const n = +v, s = new Set(d.trainDays || []); s.has(n) ? s.delete(n) : s.add(n); d.trainDays = [...s].sort(); d.daysPerWeek = d.trainDays.length; return render(); }
+    case 'perweek': d.daysPerWeek = +v; return render();
     case 'saveprofile': {
       document.querySelectorAll('[data-f]').forEach(i => { d[i.dataset.f] = i.value.trim(); });
-      if ((d.trainDays || []).length < 2) return toast('Elige al menos 2 días de entrenamiento', 'bad');
       store.saveProfile(d); ui.draft = null; toast('Perfil guardado'); return go('inicio');
     }
     case 'calmove': { const t = parseYmd(today()); let [y, m] = ui.cal || [t.getFullYear(), t.getMonth()]; m += +v; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } ui.cal = [y, m]; return render(); }

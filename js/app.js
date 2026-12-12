@@ -20,7 +20,7 @@ const ICON = {
   google: '<svg width="24" height="24" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>'
 };
 
-const ui = { view: 'inicio', cal: null, sel: null, prog: null, draft: null, skipLogin: false, homeIdx: 0, homePaused: false };
+const ui = { view: 'inicio', cal: null, sel: null, prog: null, draft: null, skipLogin: !!localStorage.getItem('v2:skip'), homeIdx: 0, homePaused: false };
 const D = () => store.get();
 const P = () => D().profile || {};
 const isHome = () => P().place === 'casa';
@@ -421,8 +421,8 @@ document.addEventListener('click', async ev => {
   switch (act) {
     case 'go': timerHide(); ui.draft = null; return go(v);
     case 'signin': try { await store.signIn(); } catch (e) { toast('No se pudo entrar: ' + (e.code || e.message), 'bad'); } return;
-    case 'skiplogin': ui.skipLogin = true; return render();
-    case 'signout': if (confirm('¿Cerrar sesión en este teléfono?')) { await store.signOutUser(); ui.skipLogin = false; ui.draft = null; render(); } return;
+    case 'skiplogin': ui.skipLogin = true; localStorage.setItem('v2:skip', '1'); return render();
+    case 'signout': if (confirm('¿Cerrar sesión en este teléfono?')) { await store.signOutUser(); ui.skipLogin = false; localStorage.removeItem('v2:skip'); ui.draft = null; render(); } return;
     case 'place': d.place = v; d.goal = v === 'gym' ? 'Volumen' : 'Bajar grasa'; d.equipment = []; return render();
     case 'goal': d.goal = v; return render();
     case 'equip': d.equipment = (d.equipment || []).includes(v) ? d.equipment.filter(x => x !== v) : [...(d.equipment || []), v]; return render();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan } from '../js/logic.js';
+import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan, cycleInfo, exerciseHistory } from '../js/logic.js';
 import { EX_BY_ID } from '../js/data.js';
 
 const S = (id, date, dayIdx, sets = { Leg_Press: [{ w: 270, r: 10, done: true }] }) => ({ id, plan: 'gym', date, dayIdx, sets, startedAt: 1 });
@@ -81,4 +81,35 @@ test('casa: ciclo de 5 días alterna aeróbicos y caminata', () => {
   assert.deepEqual(nextHomeKey({}, '2026-12-11', 5), { key: 'A', pos: 0 });
   const ss = { a: { id: 'a', plan: 'casa', date: '2026-12-10', key: 'A', pos: 0, finished: true } };
   assert.deepEqual(nextHomeKey(ss, '2026-12-11', 5), { key: 'W', pos: 1 });
+});
+
+const hist = (...idx) => Object.fromEntries(idx.map((d, i) => { const id = 's' + i; return [id, S(id, '2026-12-' + String(i + 1).padStart(2, '0'), d)]; }));
+
+test('ciclo: se completa con las 5 rutinas, en cualquier orden y fecha', () => {
+  assert.equal(cycleInfo({}).n, 1);
+  const four = cycleInfo(hist(0, 1, 3, 4));
+  assert.deepEqual([four.n, four.done.size, four.completed.length], [1, 4, 0]);
+  const five = cycleInfo(hist(0, 1, 3, 4, 2));
+  assert.deepEqual([five.n, five.done.size], [2, 0]);
+  assert.deepEqual(five.completed, [{ n: 1, date: '2026-12-05' }]);
+  assert.equal(cycleInfo(hist(0, 1, 2, 3, 4, 0)).bySession.s5, 2);
+});
+
+test('ciclo: repetir una rutina no lo adelanta y la caminata sola no es rutina', () => {
+  const rep = cycleInfo(hist(0, 0, 0, 0, 0));
+  assert.deepEqual([rep.n, rep.done.size], [1, 1]);
+  const walk = { a: S('a', '2026-12-01', 0), b: { ...S('b', '2026-12-02', 1, {}), cardio: true } };
+  assert.equal(cycleInfo(walk).done.size, 1);
+  assert.equal(nextGymDay(walk, '2026-12-03'), 1);
+});
+
+test('la rutina que toca recupera la que falta en el ciclo', () => {
+  assert.equal(nextGymDay(hist(0, 1, 3), '2026-12-11'), 4);
+  assert.equal(nextGymDay(hist(0, 1, 3, 4), '2026-12-11'), 2);
+  assert.equal(nextGymDay(hist(0, 1, 3, 4, 2), '2026-12-11'), 3);
+});
+
+test('historial por ejercicio trae el ciclo de cada registro', () => {
+  const h = exerciseHistory(hist(1, 0, 2, 3, 4, 1), 'Leg_Press').filter((_, i, a) => i === 0 || i === a.length - 1);
+  assert.deepEqual(h.map(x => [x.w, x.r, x.cycle]), [[270, 10, 1], [270, 10, 2]]);
 });

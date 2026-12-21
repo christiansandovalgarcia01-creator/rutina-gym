@@ -24,12 +24,42 @@ export const lastCounted = (sessions, plan, before) => {
   return l[l.length - 1] || null;
 };
 
-// Día que toca: el siguiente al último entrenado, sin importar el día de la semana.
+// ---------- Ciclo de gimnasio ----------
+// Una rutina cuenta como ejecutada con al menos una serie de pesas marcada (solo caminata = asistencia, no rutina).
+export const routineDone = s => s.plan === 'gym' && Object.values(s.sets || {}).some(arr => arr.some(x => x && x.done));
+
+// Un ciclo se cierra cuando se ejecutaron las 5 rutinas, en cualquier orden y en cualquier fecha.
+// Repetir una rutina antes de cerrar el ciclo no lo adelanta. Se calcula del historial: no se guarda nada extra.
+export function cycleInfo(sessions) {
+  const completed = [], bySession = {};
+  let n = 1, done = new Set();
+  for (const s of sessionList(sessions, 'gym').filter(routineDone)) {
+    bySession[s.id] = n;
+    done.add(s.dayIdx);
+    if (done.size === GYM_DAYS.length) { completed.push({ n, date: s.date }); n++; done = new Set(); }
+  }
+  return { n, done, completed, bySession };
+}
+
+// Rutina que toca: si hoy ya empezaste una, esa; si no, la siguiente en orden que falte en el ciclo actual.
 export function nextGymDay(sessions, today) {
-  const t = sessionList(sessions, 'gym').find(s => s.date === today);
+  const all = sessionList(sessions, 'gym'), now = all.filter(s => s.date === today);
+  const t = now.filter(routineDone).pop() || now.pop();
   if (t) return t.dayIdx;
-  const last = lastCounted(sessions, 'gym');
-  return last ? (last.dayIdx + 1) % GYM_DAYS.length : 0;
+  const last = all.filter(s => routineDone(s) && s.date < today).pop();
+  if (!last) return 0;
+  const { done } = cycleInfo(sessions), len = GYM_DAYS.length;
+  for (let k = 1; k <= len; k++) { const i = (last.dayIdx + k) % len; if (!done.has(i)) return i; }
+  return 0;
+}
+
+// Registros con peso de un ejercicio, del más antiguo al más reciente: última serie marcada de cada sesión.
+export function exerciseHistory(sessions, exId) {
+  const { bySession } = cycleInfo(sessions);
+  return sessionList(sessions, 'gym').map(s => {
+    const a = ((s.sets || {})[exId] || []).filter(x => x && x.done && +x.w > 0), top = a[a.length - 1];
+    return top ? { date: s.date, cycle: bySession[s.id], w: +top.w, r: +top.r || 0 } : null;
+  }).filter(Boolean);
 }
 
 export function nextHomeKey(sessions, today, perWeek) {

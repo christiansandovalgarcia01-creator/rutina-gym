@@ -2,7 +2,7 @@
 // Todo se dibuja con plantillas; los eventos van por data-act (delegación).
 import * as store from './store.js';
 import { GYM_DAYS, EX_BY_ID, EQUIP_LABEL, HOME_SESSIONS, HOME_CYCLE, WEEKDAYS } from './data.js';
-import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, lastCounted, weekPlan } from './logic.js';
+import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, weekPlan, cycleInfo, routineDone, exerciseHistory } from './logic.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -106,21 +106,41 @@ function calendar() {
   const [y, m] = ui.cal || [parseYmd(t).getFullYear(), parseYmd(t).getMonth()];
   const cells = monthGrid(D().sessions, plan(), P(), y, m, t);
   const sel = ui.sel || t;
-  const byDate = {};
+  const byDate = {}, cyc = cycleInfo(D().sessions);
   sessionList(D().sessions, plan()).filter(counted).forEach(s => { (byDate[s.date] = byDate[s.date] || []).push(s); });
   const detail = (() => {
     const ss = byDate[sel];
-    if (ss) return shortDate(sel) + ' · ' + ss.map(s => s.plan === 'gym' ? GYM_DAYS[s.dayIdx].name + ' · ' + series(doneSets(s)) : HOME_SESSIONS[s.key].name).join(' + ');
+    if (ss) return shortDate(sel) + ' · ' + ss.map(s => s.plan === 'gym' ? GYM_DAYS[s.dayIdx].name + ' · ' + series(doneSets(s)) + (cyc.bySession[s.id] ? ' · ciclo ' + cyc.bySession[s.id] : '') : HOME_SESSIONS[s.key].name).join(' + ');
     const c = cells.find(c => c && c.date === sel);
     if (!c) return '';
-    return shortDate(sel) + ' · ' + ({ miss: 'Faltaste.', rest: 'Descanso.', today: 'Hoy.', future: 'Día de entrenamiento.', none: 'Sin entrenamiento planeado.' }[c.st] || '');
+    return shortDate(sel) + ' · ' + ({ miss: 'Faltaste.', rest: 'Descanso.', today: 'Hoy.', future: 'Sin día fijo: entrena cuando puedas.', none: 'Sin entrenamiento planeado.' }[c.st] || '');
   })();
+  // Gimnasio: anotar o corregir la rutina de cualquier fecha pasada.
+  const edit = isHome() || sel >= t ? '' : byDate[sel]
+    ? byDate[sel].map(s => `<button class="linkbtn" data-act="startgym" data-v="${s.dayIdx}" data-date="${sel}">Ver o corregir Día ${s.dayIdx + 1}</button>`).join(' ')
+    : `<div class="lbl">¿Sí entrenaste? Elige la rutina que hiciste:</div><div class="cycle">${GYM_DAYS.map(d => `<button data-act="startgym" data-v="${d.idx}" data-date="${sel}"><b>Día ${d.idx + 1}</b><small>${esc(d.short)}</small></button>`).join('')}</div>`;
+  const tag = date => { const l = (byDate[date] || []).filter(routineDone); return l.length ? `<small>D${l.map(s => s.dayIdx + 1).join('+')}</small>` : ''; };
   return `<div class="card cal">
     <div class="calhead"><button class="ic" data-act="calmove" data-v="-1" aria-label="Mes anterior">‹</button><h2>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</h2><button class="ic" data-act="calmove" data-v="1" aria-label="Mes siguiente">›</button></div>
     <div class="wk">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
-    <div class="days">${cells.map(c => c ? `<button class="d ${c.st}${c.date === sel ? ' sel' : ''}" data-act="calsel" data-v="${c.date}" aria-label="${c.d}: ${c.st}">${c.d}</button>` : '<span></span>').join('')}</div>
+    <div class="days">${cells.map(c => c ? `<button class="d ${c.st}${c.date === sel ? ' sel' : ''}" data-act="calsel" data-v="${c.date}" aria-label="${c.d}: ${c.st}">${c.d}${tag(c.date)}</button>` : '<span></span>').join('')}</div>
     <div class="legend"><span><i class="done"></i>Entrenaste</span><span><i class="miss"></i>Faltaste</span><span><i class="rest"></i>Descanso</span></div>
-    <div class="detail">${esc(detail)}</div></div>`;
+    <div class="detail">${esc(detail)}</div>${edit}</div>`;
+}
+
+// ---------- Ciclo ----------
+// next = rutina que toca (botones para empezar); sin next, solo muestra el avance del ciclo.
+function cycleCard(next) {
+  const c = cycleInfo(D().sessions), prev = c.completed[c.completed.length - 1];
+  const total = GYM_DAYS.length, left = total - c.done.size;
+  const txt = c.done.size ? `${left === 1 ? 'Falta 1 rutina' : `Faltan ${left} rutinas`} para completar el ciclo ${c.n}.`
+    : prev ? `Completaste el ciclo ${prev.n} el ${shortDate(prev.date)}. Sigue el ciclo ${c.n}.` : 'El ciclo se completa al hacer las 5 rutinas.';
+  return `<div class="card"><div class="calhead"><h2>Ciclo ${c.n}</h2><b class="g">${c.done.size} de ${total} rutinas</b></div>
+    <div class="cycle">${GYM_DAYS.map(d => {
+      const done = c.done.has(d.idx), cls = done ? 'last' : d.idx === next ? 'next' : '';
+      return `<button class="${cls}" data-act="startgym" data-v="${d.idx}" aria-label="${esc(d.name)}${done ? ', hecha en este ciclo' : ''}"><b>${done ? '✓ ' : ''}Día ${d.idx + 1}</b><small>${esc(d.short)}</small></button>`;
+    }).join('')}</div>
+    <p class="hint">${txt} Cuenta la rutina que hagas, en cualquier fecha y orden.</p></div>`;
 }
 
 // ---------- Inicio ----------
@@ -128,17 +148,15 @@ function viewInicio() {
   const t = today(), p = P(), name = p.name || 'campeón';
   if (isHome()) return viewInicioCasa(t, name);
   const idx = nextGymDay(D().sessions, t), day = GYM_DAYS[idx];
-  const cur = sessionList(D().sessions, 'gym').find(s => s.date === t);
+  const cur = sessionList(D().sessions, 'gym').find(s => s.date === t && s.dayIdx === idx);
   const a = absenceText(absence(D().sessions, 'gym', t), 'gym');
-  const last = lastCounted(D().sessions, 'gym');
   return `<section class="screen"><div class="scroll pad col">
     ${head(longDate(t), 'Hola, ' + name)}
     ${a ? `<div class="note ${a.tone}"><b>${esc(a.head)}</b>${esc(a.body)}</div>` : ''}
     <button class="hero" data-act="startgym" data-v="${idx}"><span>${cur && doneSets(cur) ? 'Seguir con mi entrenamiento' : 'Voy a entrenar hoy'}</span><small>${esc(day.name)} · ${day.ex.length} ejercicios + caminata</small></button>
     <div class="stats"><div><b class="r">${weekCount(D().sessions, 'gym', t)} de ${+p.daysPerWeek || 5}</b><small>esta semana</small></div><div><b class="g">${sessionList(D().sessions, 'gym').filter(counted).length}</b><small>sesiones en total</small></div></div>
+    ${cycleCard(idx)}
     ${calendar()}
-    <div><div class="lbl">Tu ciclo · se repite en orden. Toca otro día si hoy quieres cambiar.</div>
-    <div class="cycle">${GYM_DAYS.map(d => `<button class="${d.idx === idx ? 'next' : last && d.idx === last.dayIdx ? 'last' : ''}" data-act="startgym" data-v="${d.idx}"><b>Día ${d.idx + 1}</b><small>${esc(d.short)}</small></button>`).join('')}</div></div>
   </div>${nav('inicio')}</section>`;
 }
 
@@ -178,8 +196,7 @@ function viewInicioCasa(t, name) {
 }
 
 // ---------- Sesión de gimnasio ----------
-function ensureGymSession(dayIdx) {
-  const t = today();
+function ensureGymSession(dayIdx, t = today()) {
   let s = sessionList(D().sessions, 'gym').find(x => x.date === t && x.dayIdx === dayIdx);
   if (!s) {
     const ab = absence(D().sessions, 'gym', t);
@@ -356,29 +373,41 @@ function homeGoto(i, autoplay) {
 }
 
 // ---------- Progreso ----------
+// El avance compara el mismo ejercicio entre dos sesiones: con un solo registro solo hay punto de partida.
+function exChart(ex) {
+  const all = exerciseHistory(D().sessions, ex), pts = all.slice(-12);
+  const sug = suggestion(lastRecord(D().sessions, ex, D().seeds), EX_BY_ID[ex], { factor: 1 });
+  const sugBox = `<div class="sug ${sug.kind}">${esc(sug.text)}</div>`;
+  const day = GYM_DAYS.find(d => d.ex.some(e => e.id === ex));
+  const lift = p => p.w + ' lb' + (p.r ? ' × ' + p.r : '');
+  if (all.length < 2) {
+    const p = all[0], seed = D().seeds[ex];
+    return `<div class="card"><small class="sub">${p ? 'Punto de partida · ' + shortDate(p.date) : 'Último peso anotado'}</small><h2>${p ? lift(p) : seed.w + ' lb'}</h2>
+      <p class="hint">${p ? `Aún no hay avance que mostrar: falta otro registro. Aparecerá cuando repitas el Día ${day.idx + 1}.` : `Falta registrar este ejercicio con peso. El avance aparece desde el segundo registro del Día ${day.idx + 1}.`}</p></div>${sugBox}`;
+  }
+  const a = all[0], b = all[all.length - 1], dw = b.w - a.w, dr = a.r && b.r ? b.r - a.r : 0;
+  const sign = n => (n > 0 ? '+' : '') + n;
+  const delta = dw || !dr ? sign(dw) + ' lb' : sign(dr) + (Math.abs(dr) === 1 ? ' rep' : ' reps');
+  const mn = Math.min(...pts.map(p => p.w)) - 10, mx = Math.max(...pts.map(p => p.w)) + 10;
+  const xy = pts.map((p, i) => [10 + i * (310 / (pts.length - 1)), 130 - ((p.w - mn) / (mx - mn)) * 120]);
+  const mark = p => shortDate(p.date) + (p.cycle ? ' · ciclo ' + p.cycle : '');
+  return `<div class="card"><div class="kpi"><div><small>Última serie</small><b>${lift(b)}</b></div><div class="rt"><small>desde ${lift(a)}</small><b class="${dw < 0 || (!dw && dr < 0) ? '' : 'g'}">${delta}</b></div></div>
+    <svg viewBox="0 0 330 150" class="chart" role="img" aria-label="Avance de ${esc(EX_BY_ID[ex].n)}"><line x1="0" y1="130" x2="330" y2="130"/><line x1="0" y1="70" x2="330" y2="70" stroke-dasharray="3 4"/><line x1="0" y1="10" x2="330" y2="10" stroke-dasharray="3 4"/>
+    <polyline points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5"/>`).join('')}</svg>
+    <div class="axis"><span>${mark(pts[0])}</span><span>${mark(b)}</span></div></div>${sugBox}`;
+}
 function viewProgreso() {
   if (isHome()) return viewProgresoCasa();
   const recs = Object.keys(EX_BY_ID).filter(id => lastRecord(D().sessions, id, D().seeds));
   const ex = ui.prog && recs.includes(ui.prog) ? ui.prog : recs[0];
+  const cyc = cycleInfo(D().sessions);
   const hist = sessionList(D().sessions, 'gym').filter(counted).reverse();
-  let chart = '<p class="hint">Cuando registres pesos verás aquí tu avance por ejercicio.</p>';
-  if (ex) {
-    const pts = sessionList(D().sessions, 'gym').map(s => { const a = (s.sets[ex] || []).filter(x => x && x.done && +x.w > 0); return a.length ? { date: s.date, w: +a[a.length - 1].w } : null; }).filter(Boolean).slice(-12);
-    const seed = D().seeds[ex];
-    if (!pts.length && seed) pts.push({ date: '', w: +seed.w });
-    const rec = lastRecord(D().sessions, ex, D().seeds), sug = suggestion(rec, EX_BY_ID[ex], { factor: 1 });
-    const mn = Math.min(...pts.map(p => p.w)) - 10, mx = Math.max(...pts.map(p => p.w)) + 10;
-    const xy = pts.map((p, i) => [pts.length === 1 ? 165 : 10 + i * (310 / (pts.length - 1)), 130 - ((p.w - mn) / (mx - mn)) * 120]);
-    chart = `<div class="card"><div class="kpi"><div><small>Peso de la última serie</small><b>${pts[pts.length - 1].w} lb</b></div><div class="rt"><small>desde el inicio</small><b class="g">${pts[pts.length - 1].w - pts[0].w >= 0 ? '+' : ''}${pts[pts.length - 1].w - pts[0].w} lb</b></div></div>
-      <svg viewBox="0 0 330 150" class="chart" role="img" aria-label="Avance de ${esc(EX_BY_ID[ex].n)}"><line x1="0" y1="130" x2="330" y2="130"/><line x1="0" y1="70" x2="330" y2="70" stroke-dasharray="3 4"/><line x1="0" y1="10" x2="330" y2="10" stroke-dasharray="3 4"/>
-      <polyline points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5"/>`).join('')}</svg>
-      <div class="axis"><span>${pts[0].date ? shortDate(pts[0].date) : 'antes'}</span><span>${pts[pts.length - 1].date ? shortDate(pts[pts.length - 1].date) : ''}</span></div></div>
-      <div class="sug ${sug.kind}">${esc(sug.text)}</div>`;
-  }
+  const chart = ex ? exChart(ex) : '<p class="hint">Cuando registres pesos verás aquí tu avance por ejercicio.</p>';
   return `<section class="screen"><div class="scroll pad col"><h1 class="title">Progreso</h1>
     ${recs.length ? `<div class="pills scrollx">${recs.map(id => `<button class="pill ${id === ex ? 'on' : ''}" data-act="prog" data-v="${id}">${esc(EX_BY_ID[id].n)}</button>`).join('')}</div>` : ''}
     ${chart}
-    <h2>Historial</h2><div class="hist">${hist.length ? hist.slice(0, 40).map(s => `<div><b>${shortDate(s.date)}</b><span>${esc(GYM_DAYS[s.dayIdx].name)}</span><em>${series(doneSets(s))}</em></div>`).join('') : '<p class="hint">Aún no hay entrenamientos.</p>'}</div>
+    ${cycleCard()}
+    <h2>Historial</h2><div class="hist">${hist.length ? hist.slice(0, 40).map(s => `<div><b>${shortDate(s.date)}</b><span>${esc(GYM_DAYS[s.dayIdx].name)}</span><em>${cyc.bySession[s.id] ? 'Ciclo ' + cyc.bySession[s.id] : 'Solo caminata'}</em></div>`).join('') : '<p class="hint">Aún no hay entrenamientos.</p>'}</div>
   </div>${nav('progreso')}</section>`;
 }
 function viewProgresoCasa() {
@@ -426,7 +455,7 @@ document.addEventListener('click', async ev => {
     }
     case 'calmove': { const t = parseYmd(today()); let [y, m] = ui.cal || [t.getFullYear(), t.getMonth()]; m += +v; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } ui.cal = [y, m]; return render(); }
     case 'calsel': ui.sel = v; return render();
-    case 'startgym': ensureGymSession(+v); return go('sesion');
+    case 'startgym': ensureGymSession(+v, b.dataset.date); return go('sesion');
     case 'starthome': ensureHomeSession(v); return go('sesion');
     case 'mode': store.savePrefs({ mode: v }); return render();
     case 'rest': store.savePrefs({ rest: +v }); return render();

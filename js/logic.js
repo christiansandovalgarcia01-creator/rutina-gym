@@ -92,7 +92,7 @@ export function absenceText(a, plan) {
     if (a.level === 'normal') return { head, body: 'Sigues donde te quedaste. Descansar es parte del plan.', tone: 'info' };
     return { head, body: 'Hoy baja el ritmo: haz los bloques a paso cómodo y reduce 1 bloque si te cansas.', tone: 'warn' };
   }
-  if (a.level === 'normal') return { head, body: 'Sigues con el día que toca y el mismo peso. Ese descanso no te quita músculo: hoy llegas fresco a la serie al fallo.', tone: 'warn' };
+  if (a.level === 'normal') return { head, body: 'Sigues con el día que toca y el mismo peso. Ese descanso no te quita músculo: hoy llegas fresco.', tone: 'warn' };
   if (a.level === 'reduce') return { head, body: 'Hoy los pesos van al 90 % y sin llegar al fallo. La próxima sesión vuelves a la normalidad.', tone: 'warn' };
   return { head, body: 'Semana de regreso: pesos al 80 % y sin fallo. Así evitas lesiones mientras el cuerpo se readapta.', tone: 'warn' };
 }
@@ -100,19 +100,28 @@ export function absenceText(a, plan) {
 // ---------- Progresión (doble progresión, Heavy Duty) ----------
 const roundTo = (w, step) => Math.round(w / step) * step;
 
+// Sesión con pesos reducidos por ausencia (90 u 80 %): no marca el nivel real del ejercicio.
+const reduced = s => !!(s.adj && s.adj.factor < 1);
+
 // Último registro de un ejercicio: peso y reps de la última serie con datos.
+// Tras una sesión reducida devuelve el último peso normal (back: true), salvo que ese día hayas igualado o superado ese peso.
 export function lastRecord(sessions, exId, seeds, beforeDate) {
   const l = sessionList(sessions, 'gym').filter(s => !beforeDate || s.date < beforeDate);
+  let light = null; // sesión reducida más reciente
   for (let i = l.length - 1; i >= 0; i--) {
     const arr = (l[i].sets || {})[exId];
     if (!arr) continue;
     const withW = arr.filter(x => x && x.done && +x.w > 0);
     if (!withW.length) continue;
     const top = withW[withW.length - 1];
-    return { date: l[i].date, w: +top.w, r: +top.r || 0, all: arr.filter(x => x && x.done).map(x => ({ w: +x.w || 0, r: +x.r || 0 })) };
+    const rec = { date: l[i].date, w: +top.w, r: +top.r || 0, all: arr.filter(x => x && x.done).map(x => ({ w: +x.w || 0, r: +x.r || 0 })) };
+    if (reduced(l[i])) { light = light || rec; continue; }
+    return !light ? rec : light.w >= rec.w ? light : { ...rec, back: true };
   }
   const s = seeds && seeds[exId];
-  return s && +s.w > 0 ? { date: null, w: +s.w, r: 0, all: [], seed: true } : null;
+  const seed = s && +s.w > 0 ? { date: null, w: +s.w, r: 0, all: [], seed: true } : null;
+  if (light) return seed && seed.w > light.w ? { ...seed, back: true } : light;
+  return seed;
 }
 
 export function suggestion(rec, ex, abs) {
@@ -122,10 +131,56 @@ export function suggestion(rec, ex, abs) {
     const w = roundTo(rec.w * abs.factor, step);
     return { w, kind: 'down', text: `Hoy ${w} lb (${Math.round(abs.factor * 100)} % de ${rec.w}). Sin llegar al fallo.` };
   }
+  if (rec.back) return { w: rec.w, kind: 'keep', text: `Vuelve a tu peso normal: ${rec.w} lb. La vez pasada bajaste por los días sin entrenar.` };
   if (rec.seed || !rec.r) return { w: rec.w, kind: 'keep', text: `Último peso: ${rec.w} lb. Anota las reps de la última serie para que la app sepa cuándo subir.` };
-  if (rec.r >= 10) return { w: rec.w + inc, kind: 'up', text: `Sube a ${rec.w + inc} lb (+${inc}). Llegaste a ${rec.r} reps en la serie al fallo.` };
+  if (rec.r >= 10) return { w: rec.w + inc, kind: 'up', text: `Sube a ${rec.w + inc} lb (+${inc}). Llegaste a ${rec.r} reps en la última serie.` };
   if (rec.r < 6) { const w = roundTo(rec.w * 0.9, step); return { w, kind: 'down', text: `Baja a ${w} lb. Con ${rec.r} reps el peso está muy alto para crecer.` }; }
-  return { w: rec.w, kind: 'keep', text: `Mantén ${rec.w} lb. Meta: 10 reps en la serie al fallo (la última vez ${rec.r}).` };
+  return { w: rec.w, kind: 'keep', text: `Mantén ${rec.w} lb. Meta: 10 reps en la última serie (la vez pasada ${rec.r}).` };
+}
+
+// ---------- ¿Voy bien? ----------
+// Criterio: a las 8 semanas, 15 ejercicios con más peso o reps, y brazo o muslo +0.5 cm con cintura estable (hasta +1 cm).
+export const GOAL = { weeks: 8, lifts: 15, limbCm: 0.5, waistCm: 1, bodyDays: 28 };
+export const BODY = [['arm', 'Brazo', 'cm', 15, 70], ['thigh', 'Muslo', 'cm', 30, 110], ['waist', 'Cintura', 'cm', 40, 200], ['weight', 'Peso', 'kg', 30, 250]];
+
+// Compara el primer registro normal de cada ejercicio con el más reciente. Más peso, o mismo peso con más reps, es avance.
+export function liftTrend(sessions) {
+  const normal = Object.fromEntries(Object.entries(sessions || {}).filter(([, s]) => !reduced(s)));
+  const out = { up: [], same: [], down: [], pending: [] };
+  for (const id of Object.keys(EX_BY_ID)) {
+    const h = exerciseHistory(normal, id);
+    if (h.length < 2) { out.pending.push(id); continue; }
+    const a = h[0], b = h[h.length - 1], d = b.w - a.w || (a.r && b.r ? b.r - a.r : 0);
+    out[d > 0 ? 'up' : d < 0 ? 'down' : 'same'].push(id);
+  }
+  return out;
+}
+
+// Medidas: { 'AAAA-MM-DD': { arm, thigh, waist, weight } }. El cambio de cada una es entre su primer y su último registro.
+export function bodyTrend(body, today) {
+  const dates = Object.keys(body || {}).sort(), change = {};
+  for (const [k] of BODY) {
+    const ds = dates.filter(d => +body[d][k] > 0);
+    if (ds.length) { const a = ds[0], b = ds[ds.length - 1]; change[k] = { first: +body[a][k], last: +body[b][k], diff: Math.round((body[b][k] - body[a][k]) * 10) / 10, days: daysBetween(a, b) }; }
+  }
+  const last = dates[dates.length - 1] || null;
+  return { last, change, due: !last || daysBetween(last, today) >= GOAL.bodyDays, next: last && addDays(last, GOAL.bodyDays) };
+}
+
+// kind: early (aún no toca juzgar) | missing (faltan medidas) | good | adjust
+export function progressCheck(sessions, body, today) {
+  const lifts = liftTrend(sessions), b = bodyTrend(body, today);
+  const first = sessionList(sessions, 'gym').find(routineDone);
+  const week = first ? Math.floor(daysBetween(first.date, today) / 7) + 1 : 0;
+  const base = { lifts, body: b, week };
+  if (week <= GOAL.weeks) return { ...base, kind: 'early', why: [] };
+  const { arm, thigh, waist } = b.change, ok = c => c && c.days >= GOAL.bodyDays;
+  const why = [];
+  if (lifts.up.length < GOAL.lifts) why.push('fuerza');
+  if (!(ok(arm) || ok(thigh)) || !ok(waist)) return { ...base, kind: 'missing', why };
+  if (![arm, thigh].some(c => ok(c) && c.diff >= GOAL.limbCm)) why.push('medidas');
+  if (waist.diff > GOAL.waistCm) why.push('cintura');
+  return { ...base, kind: why.length ? 'adjust' : 'good', why };
 }
 
 // ---------- Calendario de asistencia ----------

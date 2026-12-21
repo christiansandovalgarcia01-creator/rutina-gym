@@ -2,7 +2,7 @@
 // Todo se dibuja con plantillas; los eventos van por data-act (delegación).
 import * as store from './store.js';
 import { GYM_DAYS, EX_BY_ID, EQUIP_LABEL, HOME_SESSIONS, HOME_CYCLE, WEEKDAYS } from './data.js';
-import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, weekPlan, switchPlace, cycleInfo, routineDone, exerciseHistory } from './logic.js';
+import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, weekPlan, switchPlace, cycleInfo, routineDone, exerciseHistory, progressCheck, GOAL, BODY } from './logic.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -235,10 +235,10 @@ function exCard(s, e, i, abs) {
   const rec = lastRecord(D().sessions, e.id, D().seeds, s.date);
   const sug = suggestion(rec, e, abs);
   const arr = s.sets[e.id] || [];
-  const lastTxt = rec ? (rec.seed ? `Último peso anotado: ${rec.w} lb` : `Última vez (${shortDate(rec.date)}): ${rec.all.map(x => x.w + '×' + (x.r || '?')).join(' · ')}`) : 'Sin registros todavía';
+  const lastTxt = rec ? (rec.back && !rec.seed ? `Último peso normal (${shortDate(rec.date)}): ${rec.w} lb` : rec.seed ? `Último peso anotado: ${rec.w} lb` : `Última vez (${shortDate(rec.date)}): ${rec.all.map(x => x.w + '×' + (x.r || '?')).join(' · ')}`) : 'Sin registros todavía';
   const rows = Array.from({ length: e.sets }, (_, j) => {
     const v = arr[j] || {}, last = j === e.sets - 1;
-    const label = last ? (abs.noFailure ? 'Última' : 'Fallo') : String(j + 1);
+    const label = last ? (abs.noFailure || !e.fail ? 'Última' : 'Fallo') : String(j + 1);
     const w = v.w !== undefined && v.w !== '' ? v.w : sug.w;
     return `<div class="setrow ${v.done ? 'done' : ''}"><span class="sl">${label}</span>
       <input data-in="w" data-ex="${e.id}" data-j="${j}" value="${esc(w)}" inputmode="decimal" aria-label="${esc(e.n)} serie ${j + 1}, peso en libras">
@@ -250,6 +250,7 @@ function exCard(s, e, i, abs) {
     <div class="lastx">${esc(lastTxt)}</div>
     <div class="sug ${sug.kind}">${esc(sug.text)}</div>
     <div class="sethead"><span>Serie</span><span>Peso (lb)</span><span>Reps</span><span></span></div>${rows}
+    <p class="hint">${abs.noFailure || !e.fail ? 'Última serie: termina cuando aún podrías hacer 1 o 2 reps más.' : 'Última serie: al fallo, hasta que no salga otra rep con buena técnica.'}</p>
     <details class="ficha"><summary>Ficha y fotos</summary>${pics(e.img, e.n)}${e.alt ? `<p class="alt">${esc(e.alt.cap)}</p>${pics(e.alt.img, e.n)}` : ''}
       <h4>Ajuste</h4><p>${esc(e.aj)}</p><h4>Técnica</h4><ul>${e.tec.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       <div class="err"><h4>Error más común</h4><p>${esc(e.er)}</p></div>${e.care ? `<p class="care">${esc(e.care)}</p>` : ''}${e.photo ? `<p class="hint">${esc(e.photo)}</p>` : ''}</details>
@@ -380,12 +381,12 @@ function exChart(ex) {
   const all = exerciseHistory(D().sessions, ex), pts = all.slice(-12);
   const sug = suggestion(lastRecord(D().sessions, ex, D().seeds), EX_BY_ID[ex], { factor: 1 });
   const sugBox = `<div class="sug ${sug.kind}">${esc(sug.text)}</div>`;
-  const day = GYM_DAYS.find(d => d.ex.some(e => e.id === ex));
+  const days = 'Día ' + GYM_DAYS.filter(d => d.ex.some(e => e.id === ex)).map(d => d.idx + 1).join(' o ');
   const lift = p => p.w + ' lb' + (p.r ? ' × ' + p.r : '');
   if (all.length < 2) {
     const p = all[0], seed = D().seeds[ex];
     return `<div class="card"><small class="sub">${p ? 'Punto de partida · ' + shortDate(p.date) : 'Último peso anotado'}</small><h2>${p ? lift(p) : seed.w + ' lb'}</h2>
-      <p class="hint">${p ? `Aún no hay avance que mostrar: falta otro registro. Aparecerá cuando repitas el Día ${day.idx + 1}.` : `Falta registrar este ejercicio con peso. El avance aparece desde el segundo registro del Día ${day.idx + 1}.`}</p></div>${sugBox}`;
+      <p class="hint">${p ? `Aún no hay avance que mostrar: falta otro registro. Aparecerá cuando repitas el ${days}.` : `Falta registrar este ejercicio con peso. El avance aparece desde el segundo registro del ${days}.`}</p></div>${sugBox}`;
   }
   const a = all[0], b = all[all.length - 1], dw = b.w - a.w, dr = a.r && b.r ? b.r - a.r : 0;
   const sign = n => (n > 0 ? '+' : '') + n;
@@ -398,6 +399,44 @@ function exChart(ex) {
     <polyline points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5"/>`).join('')}</svg>
     <div class="axis"><span>${mark(pts[0])}</span><span>${mark(b)}</span></div></div>${sugBox}`;
 }
+// ¿Voy bien? Junta el avance de los ejercicios con las medidas del cuerpo.
+function checkCard() {
+  const t = today(), c = progressCheck(D().sessions, P().body, t), n = Object.keys(EX_BY_ID).length, { up, same, down, pending } = c.lifts;
+  const cause = { fuerza: `menos de ${GOAL.lifts} ejercicios suben`, medidas: 'brazo y muslo casi no crecen', cintura: 'la cintura subió más de 1 cm' };
+  const msg = {
+    early: ['blue', c.week ? `Semana ${c.week}: aún es pronto` : 'Aún no empiezas', `El veredicto sale después de ${GOAL.weeks} semanas. Mientras tanto, busca que cada vez más ejercicios suban.`],
+    missing: ['warn', 'Faltan medidas', `${up.length >= GOAL.lifts ? 'La fuerza va bien. ' : ''}Para el veredicto necesito cintura y brazo o muslo, medidos dos veces con al menos 4 semanas de diferencia.`],
+    good: ['good', 'Vas bien', 'Suben tus pesos y tus medidas, con la cintura estable. No cambies nada.'],
+    adjust: ['warn', 'Toca ajustar', 'Motivo: ' + c.why.map(x => cause[x]).join('; ') + '.']
+  }[c.kind];
+  const names = l => l.map(id => esc(EX_BY_ID[id].n)).join(', ');
+  const b = c.body, sign = x => (x > 0 ? '+' : '') + x;
+  return `<div class="card check"><h2>¿Voy bien?</h2>
+    <div class="note ${msg[0]}"><b>${msg[1]}</b>${msg[2]}</div>
+    <div class="kpi"><div><small>Ejercicios que suben</small><b class="g">${up.length} de ${n}</b></div><div class="rt"><small>Meta</small><b>${GOAL.lifts}</b></div></div>
+    <div class="meter" role="img" aria-label="${up.length} de ${n} ejercicios suben"><i style="width:${Math.round(up.length / n * 100)}%"></i></div>
+    ${down.length ? `<p class="hint">Bajaron: ${names(down)}.</p>` : ''}${same.length ? `<p class="hint">Sin cambio: ${names(same)}.</p>` : ''}
+    ${pending.length ? `<p class="hint">${pending.length === 1 ? '1 ejercicio necesita' : pending.length + ' ejercicios necesitan'} un segundo registro para comparar.</p>` : ''}
+    <div class="body4">${BODY.map(([k, l, u]) => { const m = b.change[k]; return `<div><small>${l}</small><b>${m ? m.last + ' ' + u : '—'}</b><small>${m && m.days ? sign(m.diff) + ' ' + u : '&nbsp;'}</small></div>`; }).join('')}</div>
+    <details class="ficha" ${b.due ? 'open' : ''}><summary>${b.due ? 'Anota tus medidas de hoy' : 'Corregir o agregar medidas'}</summary>
+      <p class="hint">En ayunas y siempre en el mismo punto: brazo flexionado, muslo a la mitad, cintura en el ombligo.</p>
+      <div class="grid2 bodyin">${BODY.map(([k, l, u]) => `<label class="fld">${l} (${u})<input data-body="${k}" value="${esc(((P().body || {})[t] || {})[k])}" inputmode="decimal"></label>`).join('')}</div>
+      <button class="cta" data-act="savebody">Guardar medidas</button></details>
+    ${b.last ? `<p class="hint">Última medición: ${shortDate(b.last)}. ${b.due ? 'Ya toca medir otra vez.' : 'Siguiente: ' + shortDate(b.next) + '.'}</p>` : ''}</div>`;
+}
+function saveBody() {
+  const m = {};
+  for (const [k, l, u, lo, hi] of BODY) {
+    const v = document.querySelector(`[data-body="${k}"]`).value.trim().replace(',', '.');
+    if (!v) continue;
+    if (!(+v >= lo && +v <= hi)) return toast(`Revisa ${l.toLowerCase()}: debe estar entre ${lo} y ${hi} ${u}`, 'bad');
+    m[k] = +v;
+  }
+  if (!Object.keys(m).length) return toast('Escribe al menos una medida', 'bad');
+  store.saveProfile({ body: { ...P().body, [today()]: m } });
+  toast('Medidas guardadas');
+}
+
 function viewProgreso() {
   if (isHome()) return viewProgresoCasa();
   const recs = Object.keys(EX_BY_ID).filter(id => lastRecord(D().sessions, id, D().seeds));
@@ -408,6 +447,7 @@ function viewProgreso() {
   return `<section class="screen"><div class="scroll pad col"><h1 class="title">Progreso</h1>
     ${recs.length ? `<div class="pills scrollx">${recs.map(id => `<button class="pill ${id === ex ? 'on' : ''}" data-act="prog" data-v="${id}">${esc(EX_BY_ID[id].n)}</button>`).join('')}</div>` : ''}
     ${chart}
+    ${checkCard()}
     ${cycleCard()}
     <h2>Historial</h2><div class="hist">${hist.length ? hist.slice(0, 40).map(s => `<div><b>${shortDate(s.date)}</b><span>${esc(GYM_DAYS[s.dayIdx].name)}</span><em>${cyc.bySession[s.id] ? 'Ciclo ' + cyc.bySession[s.id] : 'Solo caminata'}</em></div>`).join('') : '<p class="hint">Aún no hay entrenamientos.</p>'}</div>
   </div>${nav('progreso')}</section>`;
@@ -459,6 +499,7 @@ document.addEventListener('click', async ev => {
     case 'saveprofile': {
       document.querySelectorAll('[data-f]').forEach(i => { d[i.dataset.f] = i.value.trim(); });
       if (!d.place) return toast('Elige dónde entrenas: gimnasio o casa', 'bad');
+      delete d.body; // las medidas se guardan desde Progreso; el borrador puede traer una copia vieja
       store.saveProfile(d); ui.draft = null; toast('Perfil guardado'); return go('inicio');
     }
     case 'calmove': { const t = parseYmd(today()); let [y, m] = ui.cal || [t.getFullYear(), t.getMonth()]; m += +v; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } ui.cal = [y, m]; return render(); }
@@ -471,6 +512,7 @@ document.addEventListener('click', async ev => {
     case 'cardio': { const s = curSession(); s.cardio = !s.cardio; store.saveSession(s); render(); if (s.cardio) { timerHide(); toast('Caminata guardada'); } return; }
     case 'walk': { const m = Math.max(1, Math.min(90, +($('[data-in="walk"]') || {}).value || 10)); store.savePrefs({ walkMin: m }); tm.dl = 'Caminata terminada'; tm.ds = 'Marca el ✓ y listo'; return timerShow('Caminata', 'Paso normal, sin correr', m * 60); }
     case 'finish': { const s = curSession(); s.finishedAt = Date.now(); store.saveSession(s); timerHide(); toast(`Entrenamiento guardado: ${series(doneSets(s))}`); return go('inicio'); }
+    case 'savebody': return saveBody();
     case 'prog': ui.prog = v; return render();
     case 'hprev': return homeGoto(ui.homeIdx - 1, false);
     case 'hnext': return homeGoto(ui.homeIdx + 1, !ui.homePaused);

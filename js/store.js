@@ -53,29 +53,43 @@ export async function init() {
   const app = fb.initializeApp(FIREBASE_CONFIG);
   auth = fb.getAuth(app);
   db = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
-  try { await fb.getRedirectResult(auth); } catch {}
   return new Promise(resolve => {
     let first = true;
     fb.onAuthStateChanged(auth, async u => {
+      // Google solo se pide una vez: Firebase guarda la sesión en el teléfono y aquí llega ya abierta.
       user = u || null;
-      if (user) await attach(user); else data = loadLocal(null);
+      data = loadLocal(user && user.uid);
+      if (user) {
+        keepStorage();
+        const sync = attach(user);
+        // Con perfil en este teléfono se abre de inmediato y la nube se pone al día por detrás.
+        if (data.profile) sync.then(emit); else await sync;
+        if ((user && user.uid) !== u.uid) return; // cambió la cuenta mientras se leía la nube
+      }
       emit();
       if (first) { first = false; resolve({ mode: 'cloud', user }); }
     });
   });
 }
 
+// Pide al navegador que no borre los datos (ni la sesión) cuando falte espacio.
+function keepStorage() {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
+}
+
 async function attach(u) {
-  const local = loadLocal(u.uid), phone = loadLocal(null);
-  data = local;
+  const phone = loadLocal(null), edits = profileEdits;
+  const same = () => user && user.uid === u.uid;
   try {
     const [p, ss] = await Promise.all([
       fb.getDoc(fb.doc(db, 'users', u.uid, 'meta', 'profile')),
       fb.getDocs(fb.collection(db, 'users', u.uid, 'sessions'))
     ]);
-    if (p.exists()) { const v = p.data(); data.profile = v.profile || data.profile; data.seeds = Object.assign({}, data.seeds, v.seeds); data.prefs = Object.assign({}, data.prefs, v.prefs); }
+    if (!same()) return;
+    if (p.exists() && edits === profileEdits) { const v = p.data(); data.profile = v.profile || data.profile; data.seeds = Object.assign({}, data.seeds, v.seeds); data.prefs = Object.assign({}, data.prefs, v.prefs); }
     ss.forEach(d => { const s = d.data(); const mine = data.sessions[s.id]; if (!mine || (s.updatedAt || 0) >= (mine.updatedAt || 0)) data.sessions[s.id] = s; });
   } catch (e) { console.warn('sin conexión: usando copia local', e); }
+  if (!same()) return;
   // Primer inicio de sesión en este teléfono: lo que se usó sin cuenta pasa a la cuenta.
   const claimKey = 'v2:claimed';
   if (!LS.get(claimKey) && (Object.keys(phone.sessions).length || phone.profile)) {
@@ -85,6 +99,7 @@ async function attach(u) {
     data.prefs = Object.assign({}, phone.prefs, data.prefs);
     LS.set(claimKey, u.uid);
     await pushAll();
+    if (!same()) return;
   }
   if (data.profile && !data.profile.name && u.displayName) data.profile.name = u.displayName.split(' ')[0];
   saveLocal();
@@ -102,7 +117,9 @@ async function pushAll() {
 
 // ---- Escrituras ----
 const clean = o => JSON.parse(JSON.stringify(o)); // Firestore no acepta undefined
+let profileEdits = 0; // si el perfil cambia mientras se lee la nube, gana lo que se acaba de elegir
 function pushProfile() {
+  profileEdits++;
   if (db && user) fb.setDoc(fb.doc(db, 'users', user.uid, 'meta', 'profile'), clean({ profile: data.profile, seeds: data.seeds, prefs: data.prefs })).catch(e => console.warn(e));
 }
 export function saveProfile(profile) {
@@ -130,7 +147,9 @@ export async function signIn() {
   p.setCustomParameters({ prompt: 'select_account' });
   try { await fb.signInWithPopup(auth, p); }
   catch (e) {
-    if (/popup-blocked|operation-not-supported/.test(e.code || '')) return fb.signInWithRedirect(auth, p);
+    // Sin signInWithRedirect: con la app en github.io y el login en firebaseapp.com, los navegadores
+    // actuales pierden la sesión al volver y pedirían la cuenta una y otra vez.
+    if (/popup-blocked|operation-not-supported/.test(e.code || '')) throw new Error('permite ventanas emergentes o abre la app en Chrome');
     if (!/popup-closed|cancelled-popup/.test(e.code || '')) throw e;
   }
 }

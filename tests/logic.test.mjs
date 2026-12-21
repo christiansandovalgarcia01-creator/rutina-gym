@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan } from '../js/logic.js';
+import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan, switchPlace, dayStatus } from '../js/logic.js';
 import { EX_BY_ID } from '../js/data.js';
 
 const S = (id, date, dayIdx, sets = { Leg_Press: [{ w: 270, r: 10, done: true }] }) => ({ id, plan: 'gym', date, dayIdx, sets, startedAt: 1 });
@@ -81,4 +81,22 @@ test('casa: ciclo de 5 días alterna aeróbicos y caminata', () => {
   assert.deepEqual(nextHomeKey({}, '2026-12-11', 5), { key: 'A', pos: 0 });
   const ss = { a: { id: 'a', plan: 'casa', date: '2026-12-10', key: 'A', pos: 0, finished: true } };
   assert.deepEqual(nextHomeKey(ss, '2026-12-11', 5), { key: 'W', pos: 1 });
+});
+
+test('cambiar entre gimnasio y casa conserva objetivo y equipo de cada lugar', () => {
+  const gym = { name: 'A', place: 'gym', goal: 'Fuerza', equipment: ['Barra'], daysPerWeek: 4 };
+  const casa = switchPlace(gym, 'casa');
+  assert.equal(casa.place, 'casa'); assert.equal(casa.goal, 'Bajar grasa'); assert.deepEqual(casa.equipment, []);
+  const back = switchPlace({ ...casa, equipment: ['Ligas'] }, 'gym');
+  assert.equal(back.goal, 'Fuerza'); assert.deepEqual(back.equipment, ['Barra']); assert.equal(back.daysPerWeek, 4);
+  assert.deepEqual(switchPlace(back, 'casa').equipment, ['Ligas']);
+});
+
+test('la asistencia suma gimnasio y casa', () => {
+  const sessions = {
+    a: { id: 'a', plan: 'gym', date: '2026-12-14', dayIdx: 0, sets: { x: [{ done: true }] } },
+    b: { id: 'b', plan: 'casa', date: '2026-12-15', key: 'A', finished: true }
+  };
+  const st = dayStatus(sessions, null, { daysPerWeek: 7, startDate: '2026-12-14' }, '2026-12-17');
+  assert.deepEqual(['2026-12-14', '2026-12-15', '2026-12-16'].map(st), ['done', 'done', 'miss']);
 });

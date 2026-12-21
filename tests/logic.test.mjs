@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan, switchPlace, dayStatus, cycleInfo, exerciseHistory } from '../js/logic.js';
-import { EX_BY_ID } from '../js/data.js';
+import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan, switchPlace, dayStatus, cycleInfo, exerciseHistory, liftTrend, bodyTrend, progressCheck } from '../js/logic.js';
+import { EX_BY_ID, GYM_DAYS } from '../js/data.js';
 
 const S = (id, date, dayIdx, sets = { Leg_Press: [{ w: 270, r: 10, done: true }] }) => ({ id, plan: 'gym', date, dayIdx, sets, startedAt: 1 });
 
@@ -130,4 +130,52 @@ test('la rutina que toca recupera la que falta en el ciclo', () => {
 test('historial por ejercicio trae el ciclo de cada registro', () => {
   const h = exerciseHistory(hist(1, 0, 2, 3, 4, 1), 'Leg_Press').filter((_, i, a) => i === 0 || i === a.length - 1);
   assert.deepEqual(h.map(x => [x.w, x.r, x.cycle]), [[270, 10, 1], [270, 10, 2]]);
+});
+
+const SA = (id, date, w, r, factor) => ({ ...S(id, date, 1, { Leg_Press: [{ w, r, done: true }] }), adj: { factor } });
+
+test('tras una sesión reducida por ausencia, vuelve al último peso normal', () => {
+  const ex = EX_BY_ID.Leg_Press, a = SA('a', '2026-12-01', 200, 8, 1), b = SA('b', '2026-12-12', 180, 8, 0.9);
+  const rec = lastRecord({ a, b }, 'Leg_Press');
+  assert.deepEqual([rec.w, rec.back], [200, true]);
+  assert.equal(suggestion(rec, ex, { factor: 1 }).w, 200);
+  // dos ausencias seguidas no acumulan rebajas
+  assert.equal(suggestion(rec, ex, { factor: 0.9 }).w, 180);
+  // si ese día igualó o superó su peso normal, vale el registro nuevo
+  assert.equal(lastRecord({ a, b: SA('b', '2026-12-12', 210, 8, 0.9) }, 'Leg_Press').w, 210);
+  // una sesión normal posterior manda, y la semilla de la v1 también se recupera
+  assert.equal(lastRecord({ a, b, c: SA('c', '2026-12-17', 195, 7, 1) }, 'Leg_Press').w, 195);
+  assert.equal(lastRecord({ b }, 'Leg_Press', { Leg_Press: { w: 200 } }).w, 200);
+  assert.equal(lastRecord({ b }, 'Leg_Press', {}).w, 180);
+});
+
+test('Día 3: 12 series, y fallo solo en máquina o polea', () => {
+  assert.equal(GYM_DAYS[2].ex.reduce((n, e) => n + e.sets, 0), 12);
+  assert.deepEqual(GYM_DAYS[2].ex.map(e => e.id).slice(0, 3), ['Reverse_Machine_Flyes', 'Preacher_Curl', 'Triceps_Overhead_Extension_with_Rope']); // orden de la v1
+  assert.equal(EX_BY_ID.Leg_Press.fail, true);
+  assert.equal(EX_BY_ID.Triceps_Pushdown.fail, true);
+  assert.equal(EX_BY_ID.Barbell_Hip_Thrust.fail, false);
+  assert.equal(EX_BY_ID.Side_Lateral_Raise.fail, false);
+});
+
+test('avance: más peso o más reps sube; una sesión reducida no cuenta como baja', () => {
+  const t = (...l) => liftTrend(Object.fromEntries(l.map((s, i) => [i, { ...s, id: String(i) }])));
+  assert.deepEqual(t(SA('', '2026-12-01', 200, 8, 1), SA('', '2026-12-08', 200, 10, 1)).up, ['Leg_Press']);
+  assert.deepEqual(t(SA('', '2026-12-01', 200, 10, 1), SA('', '2026-12-08', 210, 7, 1)).up, ['Leg_Press']);
+  assert.deepEqual(t(SA('', '2026-12-01', 200, 8, 1), SA('', '2026-12-08', 190, 10, 1)).down, ['Leg_Press']);
+  const r = t(SA('', '2026-12-01', 200, 8, 1), SA('', '2026-12-20', 160, 8, 0.8));
+  assert.equal(r.down.length, 0); assert.ok(r.pending.includes('Leg_Press'));
+});
+
+test('¿Voy bien?: espera 8 semanas, pide medidas y luego da veredicto', () => {
+  const mk = up => Object.fromEntries(['2026-01-01', '2026-03-05'].map((date, k) => [k, { ...S(String(k), date, 0,
+    Object.fromEntries(Object.keys(EX_BY_ID).map((id, i) => [id, [{ w: 100 + (k && i < up ? 5 : 0), r: 8, done: true }]]))) }]));
+  const body = (arm, waist) => ({ '2026-01-02': { arm: 38, waist: 92 }, '2026-03-04': { arm, waist } });
+  assert.equal(progressCheck({}, null, '2026-01-01').kind, 'early');
+  assert.equal(progressCheck(mk(15), body(39, 92), '2026-02-25').kind, 'early'); // semana 8
+  assert.equal(progressCheck(mk(15), null, '2026-03-06').kind, 'missing');
+  assert.equal(progressCheck(mk(15), body(38.5, 93), '2026-03-06').kind, 'good');
+  assert.deepEqual(progressCheck(mk(14), body(38.4, 93.1), '2026-03-06').why, ['fuerza', 'medidas', 'cintura']);
+  assert.equal(bodyTrend(body(39, 92), '2026-03-31').due, false);
+  assert.equal(bodyTrend(body(39, 92), '2026-04-01').due, true);
 });

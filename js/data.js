@@ -118,6 +118,11 @@ er:'Rebotar y hacer recorrido corto. Con rodilla doblada el músculo responde a 
 // Incremento sugerido (lb) cuando se completa el rango de reps en la serie al fallo.
 const INC = { Leg_Press: 10, Hack_Squat: 10, Barbell_Hip_Thrust: 10, Machine_Bench_Press: 5, Reverse_Machine_Flyes: 2.5, Side_Lateral_Raise: 2.5 };
 
+// Arte original de la app. ART: ejercicios con personaje en img/arte/ (los demás usan su foto).
+// FONDOS: fondo de cada rutina ('g' + día de gimnasio, 'c' + sesión de casa).
+export const ART = new Set(['Machine_Bench_Press']);
+export const FONDOS = { g0: 'img/fondos/tigre.jpg' };
+
 // Fallo solo donde la carga queda guiada (máquina o polea). Con peso libre se guardan 1–2 reps.
 const toFailure = e => ['maquina', 'polea'].includes(e.eq[0]);
 

@@ -176,10 +176,25 @@ body.casa .pill.on{background:var(--green);border-color:var(--green);color:#0614
 .bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:120px;margin-top:10px}
 .bars div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 .bars i{display:block;width:100%;min-height:3px;border-radius:6px 6px 0 0;background:var(--green)}.bars small{font-size:12px;color:var(--soft)}
+/* fondo elegido por el usuario */
+#fondo{position:fixed;inset:0;z-index:-1;background:center top/cover no-repeat;display:none}
+#fondo::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,12,15,.35),rgba(10,12,15,.7))}
+.confondo #fondo{display:block}
+.confondo .bar,.confondo .ctl{background:rgba(15,19,24,.72)}
+.confondo .ex,.confondo .card,.confondo .blk,.confondo .stats>div{background:rgba(20,25,32,.86)}
+.confondo .lbl,.confondo .hello .sub,.confondo .scroll>.hint{color:var(--ink);text-shadow:0 1px 4px #000}
+.confondo .cycle button:not(.next){background:rgba(20,25,32,.86)}
+.confondo .sess .scroll{padding-top:min(34vh,280px)} /* deja ver al personaje antes de la primera tarjeta */
+.fbtn{margin-left:auto;flex:none;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);font-weight:600;font-size:15px}
+.fpanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 16px 12px;background:var(--surf2)}
+.confondo .fpanel{background:rgba(15,19,24,.72)}
+.fpanel button{min-height:44px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
+<div id="fondo" aria-hidden="true"></div>
+<input id="ffile" type="file" accept="image/*" hidden>
 <main id="app"><p class="pad">Cargando…</p></main>
 <div class="timer" id="timer" role="timer" aria-live="polite" hidden>
   <span class="t" id="tt"></span><span class="lbl"><b id="tl"></b><small id="ts"></small></span>

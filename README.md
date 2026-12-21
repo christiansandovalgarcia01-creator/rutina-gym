@@ -3,6 +3,7 @@
 App web instalable (PWA) para entrenar con seguimiento: cuentas con Google, calendario de asistencia, ciclo de días en secuencia, registro de peso y reps por serie, y sugerencias de progresión.
 
 - **Gimnasio:** método Heavy Duty (Mike Mentzer), ciclo de 5 días. Si pasan 7–13 días sin entrenar, pesos al 90 %; desde 14, semana de regreso al 80 %. Con 10 reps en la serie al fallo, sugiere subir peso.
+- **Ciclos:** un ciclo se completa al ejecutar las 5 rutinas, en cualquier orden y fecha. Una rutina cuenta con al menos una serie de pesas marcada; repetirla no adelanta el ciclo. Se calcula del historial. Las gráficas muestran avance desde el segundo registro del mismo ejercicio.
 - **Casa:** aeróbicos de bajo impacto con banco y mancuernas ligeras, más caminata, en bloques con temporizador.
 
 ## Estructura
@@ -20,3 +21,5 @@ App web instalable (PWA) para entrenar con seguimiento: cuentas con Google, cale
 Pruebas: `node --test tests/logic.test.mjs`
 
 Fotos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), Unlicense (dominio público).
+
+Arte: `img/fondos/` y `img/arte/` son ilustraciones originales generadas con IA, con las fotos anteriores como guía de postura. Para agregar una, guarda el archivo, regístralo en `FONDOS` o `ART` (`js/data.js`) y súmalo a `LAZY` en `sw.js`.

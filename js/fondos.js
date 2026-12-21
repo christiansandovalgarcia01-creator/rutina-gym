@@ -31,18 +31,19 @@ async function shrink(file) {
 export async function setFondo(key, file) { const b = await shrink(file); await run('readwrite', s => s.put(b, key)); }
 export const removeFondo = key => run('readwrite', s => s.delete(key));
 
-// Pinta el fondo de `key` (null = ninguno) y devuelve si hay imagen.
+// Pinta el fondo de `key` (null = ninguno): el del usuario o, si no hay, `fallback` (arte de la app).
 let shown = null, url = '', turn = 0;
-export async function showFondo(key, force = false) {
-  if (key === shown && !force) return !!url;
+export const hasOwnFondo = () => !!url;
+export async function showFondo(key, fallback = '', force = false) {
+  if (key === shown && !force) return;
   shown = key;
   const mine = ++turn;
   let blob = null;
   try { blob = key ? await run('readonly', s => s.get(key)) : null; } catch (e) { console.warn('sin fondos', e); }
-  if (mine !== turn) return !!url; // ya se pidió otro fondo mientras cargaba
+  if (mine !== turn) return; // ya se pidió otro fondo mientras cargaba
   if (url) URL.revokeObjectURL(url);
   url = blob ? URL.createObjectURL(blob) : '';
-  document.getElementById('fondo').style.backgroundImage = url ? `url("${url}")` : '';
-  document.body.classList.toggle('confondo', !!url);
-  return !!url;
+  const src = url || (key ? fallback : '');
+  document.getElementById('fondo').style.backgroundImage = src ? `url("${src}")` : '';
+  document.body.classList.toggle('confondo', !!src);
 }

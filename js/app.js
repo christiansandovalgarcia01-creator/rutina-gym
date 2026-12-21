@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { GYM_DAYS, EX_BY_ID, EQUIP_LABEL, HOME_SESSIONS, HOME_CYCLE, WEEKDAYS } from './data.js';
 import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, lastCounted, weekPlan } from './logic.js';
+import { setFondo, removeFondo, showFondo } from './fondos.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -190,6 +191,18 @@ function ensureGymSession(dayIdx) {
 }
 const curSession = () => D().sessions[ui.sid];
 
+// ---------- Fondo por rutina ----------
+// Cada usuario tiene los suyos, aunque compartan teléfono.
+function fondoKey() {
+  if (!D().profile || !['inicio', 'sesion'].includes(ui.view)) return null;
+  const s = ui.view === 'sesion' ? curSession() : null;
+  const routine = s ? (s.plan === 'gym' ? 'g' + s.dayIdx : 'c' + s.key)
+    : isHome() ? 'c' + nextHomeKey(D().sessions, today(), +P().daysPerWeek || 5).key : 'g' + nextGymDay(D().sessions, today());
+  return ((store.currentUser() || {}).uid || 'local') + ':' + routine;
+}
+const fondoBtn = () => `<button class="fbtn" data-act="fondo" aria-expanded="${!!ui.fondoOpen}">Fondo</button>`;
+const fondoPanel = () => ui.fondoOpen ? `<div class="fpanel"><button data-act="fondopick">Cambiar imagen</button><button data-act="fondodel">Quitar</button></div>` : '';
+
 function viewSesion() {
   const s = curSession();
   if (!s) { ui.view = 'inicio'; return viewInicio(); }
@@ -201,7 +214,7 @@ function viewSesion() {
     ? `<div class="note warn"><b>${abs.level === 'reduce' ? 'Pesos al 90 %' : 'Semana de regreso: pesos al 80 %'}</b>Llevabas días sin entrenar. Hoy sin serie al fallo.</div>` : '';
   return `<section class="screen sess"><div class="bar">
       <button class="ic" data-act="go" data-v="inicio" aria-label="Volver">${ICON.back}</button>
-      <div><div class="sub">${esc(shortDate(s.date))} · ${doneSets(s)} de ${total} series</div><h1>${esc(day.name)}</h1></div></div>
+      <div><div class="sub">${esc(shortDate(s.date))} · ${doneSets(s)} de ${total} series</div><h1>${esc(day.name)}</h1></div>${fondoBtn()}</div>${fondoPanel()}
     <div class="ctl"><div class="seg">${[['ej', 'Por ejercicio'], ['ron', 'Por rondas']].map(([v, l]) => `<button data-act="mode" data-v="${v}" aria-pressed="${pr.mode === v}">${l}</button>`).join('')}</div>
       <div class="seg sm">${[90, 120].map(v => `<button data-act="rest" data-v="${v}" aria-pressed="${+pr.rest === v}">${fmt(v)}</button>`).join('')}</div></div>
     <div class="scroll pad col">${banner}
@@ -326,7 +339,7 @@ function viewSesionCasa(s) {
     : `<div class="now"><div class="sub">${esc(cur.b.name)} · movimiento ${cur.mi + 1} de ${cur.b.moves.length}</div>
       <div class="nowrow"><h2>${esc(cur.m[0])}</h2><span id="htime">${cur.m[1] ? fmt(ui.homeLeft ?? cur.m[1]) : '20 reps'}</span></div><p>${esc(cur.m[2])}</p>
       <div class="grid3"><button class="btnw ghost" data-act="hprev">Anterior</button><button class="btnw" data-act="hplay">${cur.m[1] ? (ui.homePaused ? 'Empezar' : 'Pausa') : 'Hecho'}</button><button class="btnw ghost" data-act="hnext">Siguiente</button></div></div>`;
-  return `<section class="screen sess"><div class="bar"><button class="ic" data-act="go" data-v="inicio" aria-label="Volver">${ICON.back}</button><div><div class="sub">${hs.min} min · ${hs.blocks.length} bloque${hs.blocks.length > 1 ? 's' : ''}</div><h1>${esc(hs.name)}</h1></div></div>
+  return `<section class="screen sess"><div class="bar"><button class="ic" data-act="go" data-v="inicio" aria-label="Volver">${ICON.back}</button><div><div class="sub">${hs.min} min · ${hs.blocks.length} bloque${hs.blocks.length > 1 ? 's' : ''}</div><h1>${esc(hs.name)}</h1></div>${fondoBtn()}</div>${fondoPanel()}
     ${top}
     <div class="scroll pad col"><p class="hint">Intensidad: puedes hablar en frases cortas, no cantar. Si te falta el aire para hablar, baja a marcha.</p>
     ${hs.blocks.map((b, bi) => { const st = end || (cur && bi < cur.bi) ? 'past' : cur && bi === cur.bi ? 'cur' : ''; return `<div class="blk ${st}"><div class="bh"><h3>${st === 'past' ? 'Hecho · ' : ''}${esc(b.name)}</h3><span>${blockMin(b)}</span></div><p>${[...new Set(b.moves.map(m => m[0].replace(/ \(.*\)$/, '')))].map(esc).join(' · ')}</p></div>`; }).join('')}
@@ -405,6 +418,7 @@ function render() {
   else html = viewInicio();
   app.innerHTML = html;
   document.body.classList.toggle('casa', isHome());
+  showFondo(needLogin ? null : fondoKey());
 }
 
 document.addEventListener('click', async ev => {
@@ -412,7 +426,7 @@ document.addEventListener('click', async ev => {
   const v = b.dataset.v, act = b.dataset.act, d = ui.draft;
   if (d) document.querySelectorAll('[data-f]').forEach(i => { d[i.dataset.f] = i.value.trim(); }); // no perder lo escrito al cambiar opciones
   switch (act) {
-    case 'go': timerHide(); ui.draft = null; return go(v);
+    case 'go': timerHide(); ui.draft = null; ui.fondoOpen = false; return go(v);
     case 'signin': try { await store.signIn(); } catch (e) { toast('No se pudo entrar: ' + (e.code || e.message), 'bad'); } return;
     case 'skiplogin': ui.skipLogin = true; localStorage.setItem('v2:skip', '1'); return render();
     case 'signout': if (confirm('¿Cerrar sesión en este teléfono?')) { await store.signOutUser(); ui.skipLogin = false; localStorage.removeItem('v2:skip'); ui.draft = null; render(); } return;
@@ -434,6 +448,9 @@ document.addEventListener('click', async ev => {
     case 'cardio': { const s = curSession(); s.cardio = !s.cardio; store.saveSession(s); render(); if (s.cardio) { timerHide(); toast('Caminata guardada'); } return; }
     case 'walk': { const m = Math.max(1, Math.min(90, +($('[data-in="walk"]') || {}).value || 10)); store.savePrefs({ walkMin: m }); tm.dl = 'Caminata terminada'; tm.ds = 'Marca el ✓ y listo'; return timerShow('Caminata', 'Paso normal, sin correr', m * 60); }
     case 'finish': { const s = curSession(); s.finishedAt = Date.now(); store.saveSession(s); timerHide(); toast(`Entrenamiento guardado: ${series(doneSets(s))}`); return go('inicio'); }
+    case 'fondo': if (!document.body.classList.contains('confondo')) return $('#ffile').click(); ui.fondoOpen = !ui.fondoOpen; return render();
+    case 'fondopick': return $('#ffile').click();
+    case 'fondodel': { const k = fondoKey(); await removeFondo(k); await showFondo(k, true); ui.fondoOpen = false; return render(); }
     case 'prog': ui.prog = v; return render();
     case 'hprev': return homeGoto(ui.homeIdx - 1, false);
     case 'hnext': return homeGoto(ui.homeIdx + 1, !ui.homePaused);
@@ -446,6 +463,13 @@ document.addEventListener('click', async ev => {
     }
     case 'feel': { const s = curSession(); s.feel = v; s.finished = true; s.finishedAt = Date.now(); store.saveSession(s); clearInterval(ht.iv); toast('Sesión guardada'); return go('inicio'); }
   }
+});
+
+$('#ffile').addEventListener('change', async ev => {
+  const f = ev.target.files[0], k = fondoKey(); ev.target.value = '';
+  if (!f || !k) return;
+  try { await setFondo(k, f); await showFondo(k, true); ui.fondoOpen = false; render(); toast('Fondo guardado en este teléfono'); }
+  catch (e) { console.warn(e); toast('No se pudo usar esa imagen', 'bad'); }
 });
 
 // Peso y reps se guardan mientras escribes (antes no hacían nada).

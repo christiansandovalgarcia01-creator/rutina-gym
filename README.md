@@ -11,6 +11,7 @@ App web instalable (PWA) para entrenar con seguimiento: cuentas con Google, cale
 | `js/data.js` | Rutinas y ejercicios (fichas, fotos, incrementos) |
 | `js/logic.js` | Reglas puras: ciclo, ausencias, progresión, calendario, migración de la v1 |
 | `js/store.js` | Guardado local + sincronización con Firestore (`users/{uid}/...`) |
+| `js/fondos.js` | Imagen de fondo por rutina, guardada solo en el teléfono |
 | `js/app.js` | Pantallas y eventos |
 | `js/config.js` | Configuración pública de Firebase (`null` = modo sin cuenta) |
 | `firestore.rules` | Cada usuario solo lee y escribe sus propios datos |

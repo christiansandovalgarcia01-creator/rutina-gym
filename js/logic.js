@@ -87,7 +87,7 @@ export function absenceText(a, plan) {
   if (a.level === 'first') return null;
   const d = a.gap;
   if (d <= 1) return null;
-  const head = 'Último entrenamiento: hace ' + d + ' días';
+  const head = 'Último entrenamiento ' + (plan === 'casa' ? 'en casa' : 'en gimnasio') + ': hace ' + d + ' días';
   if (plan === 'casa') {
     if (a.level === 'normal') return { head, body: 'Sigues donde te quedaste. Descansar es parte del plan.', tone: 'info' };
     return { head, body: 'Hoy baja el ritmo: haz los bloques a paso cómodo y reduce 1 bloque si te cansas.', tone: 'warn' };
@@ -213,6 +213,17 @@ export function migrateV1(entries) {
     }
   }
   return { sessions, seeds };
+}
+
+// ---------- Lugar de entrenamiento ----------
+export const placeDefaults = place => ({ goal: place === 'casa' ? 'Bajar grasa' : 'Volumen', equipment: [] });
+
+// Cambia entre gimnasio y casa sin perder el objetivo ni el equipo elegidos en cada lugar.
+export function switchPlace(profile, place) {
+  if (profile.place === place) return profile;
+  const byPlace = Object.assign({}, profile.byPlace);
+  if (profile.place) byPlace[profile.place] = { goal: profile.goal, equipment: profile.equipment || [] };
+  return Object.assign({}, profile, placeDefaults(place), byPlace[place], { place, byPlace });
 }
 
 export const exById = id => EX_BY_ID[id];

@@ -1,6 +1,11 @@
 // Datos de rutinas. Gimnasio: Heavy Duty (Mike Mentzer), ciclo de 5 días en secuencia.
 // Casa: aeróbicos de bajo impacto con banco y mancuernas ligeras, más caminata.
 // Cada ejercicio tiene un id estable (nombre de su foto) para guardar su historial de pesos.
+// Se usa en dos días: mismo id, así que comparte historial de pesos.
+const LATERALES={n:'Elevaciones laterales',eq:['mancuernas'],img:'Side_Lateral_Raise',cap:'Mancuernas',
+aj:'De pie, mancuernas ligeras. Este ejercicio funciona con poco peso; si necesitas impulso, baja de peso.',
+tec:['Codos un poco flexionados y fijos; el codo guía, no la mano.','Sube hasta la altura de los hombros, ni más ni menos, con los brazos un poco adelante del cuerpo.','Baja en 3 s.'],
+er:'Encoger los hombros hacia las orejas al subir. El trapecio se roba el trabajo del deltoides.'};
 const RAW=[
 {id:'lunes',d:'Lun',t:'Torso A',name:'Lunes · Torso A',note:'Pecho, espalda, hombro, bíceps, tríceps',ex:[
 {n:'Press de pecho',eq:['maquina','barra','banco'],img:'Machine_Bench_Press',cap:'Máquina',alt:{img:'Barbell_Bench_Press_-_Medium_Grip',cap:'Opción con barra en banca plana'},
@@ -21,7 +26,7 @@ photo:'La foto usa un banco sin respaldo; usa uno con respaldo.'},
 {n:'Curl con barra',eq:['barra'],img:'Barbell_Curl',cap:'Barra recta',
 aj:'De pie, agarre al ancho de los hombros, palmas al frente. Si te molestan las muñecas, usa barra Z (EZ).',
 tec:['Codos pegados a los costados y quietos: solo se mueve el antebrazo.','Sube hasta que el antebrazo quede casi vertical y aprieta 1 s.','Baja en 3 s hasta extender casi por completo.'],
-er:'El columpio: balancear la cadera para subir la barra. Si al fallo ya no sube estricta, termina ahí.',
+er:'El columpio: balancear la cadera para subir la barra. Si ya no sube estricta, termina ahí.',
 care:'Espalda baja: rodillas un poco flexionadas y glúteos apretados; el balanceo carga la zona lumbar.'},
 {n:'Tríceps en polea',eq:['polea'],img:'Triceps_Pushdown',cap:'Polea alta, barra recta o V',
 aj:'Polea en la posición más alta. Párate a unos 30 cm de la torre, pies al ancho de cadera, torso apenas inclinado al frente.',
@@ -49,8 +54,8 @@ tec:['Rodillas casi extendidas y fijas: el movimiento es solo del tobillo.','Baj
 er:'Rebotar abajo y hacer medias repeticiones. La pantorrilla crece con el rango completo y la pausa abajo.',
 photo:'La foto está tomada por detrás; lo que importa es que el talón cuelgue libre del escalón.'}
 ]},
-{id:'miercoles',d:'Mié',t:'Brazos',name:'Miércoles · Hombro y brazos',note:'Hombro posterior, bíceps, tríceps · 8 series',ex:[
-{n:'Pájaros en máquina',s:2,eq:['maquina'],img:'Reverse_Machine_Flyes',cap:'Máquina pec-deck al revés',
+{id:'miercoles',d:'Mié',t:'Brazos',name:'Miércoles · Hombro y brazos',note:'Hombro posterior, bíceps, tríceps, hombro lateral · 12 series',ex:[
+{n:'Pájaros en máquina',s:3,eq:['maquina'],img:'Reverse_Machine_Flyes',cap:'Máquina pec-deck al revés',
 aj:'Siéntate mirando al respaldo, pecho pegado a él. Asiento a la altura que los agarres queden a la línea de los hombros. Brazos de la máquina en la posición más adelantada.',
 tec:['Agarre neutro (palmas mirándose) y codos apenas flexionados y fijos.','Abre los brazos hacia atrás hasta la línea del cuerpo, no más.','Baja en 3 s sin dejar que las placas choquen.'],
 er:'Juntar los omóplatos y jalar con la espalda. El trabajo es del hombro posterior: los omóplatos casi no se mueven.'},
@@ -58,11 +63,13 @@ er:'Juntar los omóplatos y jalar con la espalda. El trabajo es del hombro poste
 aj:'Asiento a la altura que la axila quede pegada al borde superior del cojín. Agarre en la curva exterior de la barra Z, al ancho de hombros.',
 tec:['La parte de atrás del brazo no se despega del cojín.','Sube hasta que el antebrazo quede casi vertical, sin pasar de ahí.','Baja en 3 s hasta casi extender, sin soltar la tensión.'],
 er:'Dejar caer la barra abajo con el codo estirado de golpe. Ahí es donde se lesiona el bíceps.',
-care:'Codos: al fallo, no bloquees abajo; para la rep antes de extender por completo.'},
+care:'Codos: no bloquees abajo; para la rep antes de extender por completo.'},
 {n:'Extensión de tríceps sobre la cabeza',s:3,eq:['polea'],img:'Triceps_Overhead_Extension_with_Rope',cap:'Polea con cuerda, de espaldas a la torre',
 aj:'Polea a la altura de la cabeza o un poco abajo. De espaldas a la torre, un pie adelante, torso inclinado al frente. Cuerda detrás de la nuca.',
 tec:['Codos junto a la cabeza apuntando al frente; no se mueven.','Extiende hasta estirar los brazos y abre la cuerda al final.','Regresa despacio hasta sentir el tríceps estirado.'],
-er:'Abrir los codos hacia los lados. Esta posición estira la cabeza larga del tríceps, la que más volumen da al brazo, solo si los codos se quedan cerrados.'}
+er:'Abrir los codos hacia los lados. Esta posición estira la cabeza larga del tríceps, la que más volumen da al brazo, solo si los codos se quedan cerrados.'},
+// Va al final: migrateV1 identifica los ejercicios de la versión 1 por su posición en el día.
+LATERALES
 ]},
 {id:'jueves',d:'Jue',t:'Torso B',name:'Jueves · Torso B',note:'Pecho alto, dorsal, hombro, brazos · brazos a 2 series: vienen del miércoles',ex:[
 {n:'Press inclinado',eq:['mancuernas','banco'],img:'Incline_Dumbbell_Press',cap:'Mancuernas, banco a 30°',
@@ -74,10 +81,7 @@ aj:'Almohadilla de muslos ajustada para que no te levantes del asiento. Agarre u
 tec:['Pecho arriba y torso apenas inclinado atrás (10–15°).','Lleva los codos hacia abajo y a los costados hasta que la barra toque el pecho alto.','Sube hasta estirar por completo los brazos y sentir el dorsal estirado.'],
 er:'Echarse muy atrás y jalar con el impulso del torso. Si necesitas balancearte, el peso es demasiado.',
 photo:'La foto usa un agarre más ancho y una inclinación mayor de lo recomendado.'},
-{n:'Elevaciones laterales',eq:['mancuernas'],img:'Side_Lateral_Raise',cap:'Mancuernas',
-aj:'De pie, mancuernas ligeras. Este ejercicio funciona con poco peso; si necesitas impulso, baja de peso.',
-tec:['Codos un poco flexionados y fijos; el codo guía, no la mano.','Sube hasta la altura de los hombros, ni más ni menos, con los brazos un poco adelante del cuerpo.','Baja en 3 s.'],
-er:'Encoger los hombros hacia las orejas al subir. El trapecio se roba el trabajo del deltoides.'},
+LATERALES,
 {n:'Curl martillo',s:2,eq:['mancuernas'],img:'Hammer_Curls',cap:'Mancuernas',
 aj:'De pie, palmas mirándose entre sí (agarre neutro) todo el recorrido.',
 tec:['Codos fijos a los costados.','Sube hasta que la mancuerna llegue cerca del hombro sin que el codo avance.','Ambos brazos a la vez o alternando; baja en 3 s.'],
@@ -86,7 +90,7 @@ er:'Girar la muñeca o balancear el torso. Este ejercicio da grosor al brazo (br
 aj:'Acostado en banco plano. Barra Z tomada en la curva interior (agarre cerrado). Brazos verticales arriba, o un poco inclinados hacia tu cabeza.',
 tec:['Solo se doblan los codos; la parte de arriba del brazo no se mueve.','Baja la barra hacia la frente o justo detrás de la cabeza.','Codos apuntando al techo, sin abrirse hacia los lados.'],
 er:'Abrir los codos y mover los hombros: se convierte en un press y deja de aislar el tríceps.',
-care:'Codos: calienta con una serie ligera. En la serie al fallo baja la barra detrás de la cabeza, no a la frente, para tener salida segura.'}
+care:'Codos: calienta con una serie ligera. En la última serie baja la barra detrás de la cabeza, no a la frente, para tener salida segura.'}
 ]},
 {id:'viernes',d:'Vie',t:'Pierna B',name:'Viernes · Pierna B',note:'Cuádriceps, glúteo, femoral, pantorrilla',ex:[
 {n:'Sentadilla hack',eq:['maquina','barra'],img:'Hack_Squat',cap:'Máquina hack',alt:{img:'Barbell_Squat',cap:'Opción libre con barra en rack'},
@@ -114,9 +118,12 @@ er:'Rebotar y hacer recorrido corto. Con rodilla doblada el músculo responde a 
 // Incremento sugerido (lb) cuando se completa el rango de reps en la serie al fallo.
 const INC = { Leg_Press: 10, Hack_Squat: 10, Barbell_Hip_Thrust: 10, Machine_Bench_Press: 5, Reverse_Machine_Flyes: 2.5, Side_Lateral_Raise: 2.5 };
 
+// Fallo solo donde la carga queda guiada (máquina o polea). Con peso libre se guardan 1–2 reps.
+const toFailure = e => ['maquina', 'polea'].includes(e.eq[0]);
+
 export const GYM_DAYS = RAW.map((d, i) => ({
   idx: i, oldId: d.id, title: d.name.split(' · ')[1], short: d.t, name: 'Día ' + (i + 1) + ' · ' + d.name.split(' · ')[1], note: d.note,
-  ex: d.ex.map(e => ({ ...e, id: e.img, sets: e.s || 3, inc: INC[e.img] || 5 }))
+  ex: d.ex.map(e => ({ ...e, id: e.img, sets: e.s || 3, fail: toFailure(e), inc: INC[e.img] || 5 }))
 }));
 
 export const EX_BY_ID = Object.fromEntries(GYM_DAYS.flatMap(d => d.ex.map(e => [e.id, e])));

@@ -21,8 +21,7 @@ care:'Espalda baja: en la versión de polea no te balancees hacia atrás; la má
 {n:'Press de hombro sentado',eq:['mancuernas','banco'],img:'Seated_Dumbbell_Press',cap:'Mancuernas',
 aj:'Banco con respaldo casi vertical (75–90°). Glúteos y espalda pegados al respaldo. Sube las mancuernas apoyándolas en los muslos y empujándolas con la rodilla, una a la vez.',
 tec:['Posición baja: mancuernas a la altura de las orejas, antebrazos verticales, codos un poco adelante del cuerpo.','Sube hasta casi juntar las mancuernas arriba sin chocarlas ni bloquear de golpe.','Abdomen apretado; la espalda baja no se despega del respaldo.'],
-er:'Arquear la espalda baja para subir más peso. Se vuelve un press inclinado y comprime la zona lumbar.',
-photo:'La foto usa un banco sin respaldo; usa uno con respaldo.'},
+er:'Arquear la espalda baja para subir más peso. Se vuelve un press inclinado y comprime la zona lumbar.'},
 {n:'Curl con barra',eq:['barra'],img:'Barbell_Curl',cap:'Barra recta',
 aj:'De pie, agarre al ancho de los hombros, palmas al frente. Si te molestan las muñecas, usa barra Z (EZ).',
 tec:['Codos pegados a los costados y quietos: solo se mueve el antebrazo.','Sube hasta que el antebrazo quede casi vertical y aprieta 1 s.','Baja en 3 s hasta extender casi por completo.'],
@@ -120,8 +119,8 @@ const INC = { Leg_Press: 10, Hack_Squat: 10, Barbell_Hip_Thrust: 10, Machine_Ben
 
 // Arte original de la app. ART: ejercicios con personaje en img/arte/ (los demás usan su foto).
 // FONDOS: fondo de cada rutina ('g' + día de gimnasio, 'c' + sesión de casa).
-export const ART = new Set(['Machine_Bench_Press']);
-export const FONDOS = { g0: 'img/fondos/tigre.jpg' };
+export const ART = new Set(['Machine_Bench_Press', 'Leverage_Iso_Row', 'Seated_Dumbbell_Press', 'Barbell_Curl', 'Triceps_Pushdown', 'Reverse_Machine_Flyes', 'Preacher_Curl']);
+export const FONDOS = { g0: 'img/fondos/tigre.jpg', g1: 'img/fondos/oso.jpg', g2: 'img/fondos/leon.jpg', g3: 'img/fondos/lobo.jpg', g4: 'img/fondos/toro.jpg' };
 
 // Fallo solo donde la carga queda guiada (máquina o polea). Con peso libre se guardan 1–2 reps.
 const toFailure = e => ['maquina', 'polea'].includes(e.eq[0]);

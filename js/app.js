@@ -2,7 +2,7 @@
 // Todo se dibuja con plantillas; los eventos van por data-act (delegación).
 import * as store from './store.js';
 import { ART, FONDOS, GYM_DAYS, EX_BY_ID, EQUIP_LABEL, HOME_SESSIONS, HOME_CYCLE, WEEKDAYS } from './data.js';
-import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, weekPlan, switchPlace, cycleInfo, routineDone, exerciseHistory, progressCheck, GOAL, BODY } from './logic.js';
+import { ymd, parseYmd, addDays, weekdayIdx, sessionList, counted, doneSets, nextGymDay, nextHomeKey, absence, absenceText, lastRecord, suggestion, monthGrid, weekCount, weekPlan, switchPlace, cycleInfo, routineDone, exerciseHistory, progressCheck, GOAL, BODY, MONTH, monthOf, shiftMonth, weekGoal, monthAttendance, monthLifts, monthWalk, monthPlan, sessionAdj } from './logic.js';
 import { setFondo, removeFondo, showFondo, hasOwnFondo } from './fondos.js';
 
 const $ = s => document.querySelector(s);
@@ -21,7 +21,7 @@ const ICON = {
   google: '<svg width="24" height="24" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>'
 };
 
-const ui = { view: 'inicio', cal: null, sel: null, prog: null, draft: null, skipLogin: !!localStorage.getItem('v2:skip'), homeIdx: 0, homePaused: false };
+const ui = { view: 'inicio', cal: null, sel: null, mes: null, prog: null, draft: null, skipLogin: !!localStorage.getItem('v2:skip'), homeIdx: 0, homePaused: false };
 const D = () => store.get();
 const P = () => D().profile || {};
 const isHome = () => P().place === 'casa';
@@ -150,13 +150,16 @@ function viewInicio() {
   if (isHome()) return viewInicioCasa(t, name);
   const idx = nextGymDay(D().sessions, t), day = GYM_DAYS[idx];
   const cur = sessionList(D().sessions, 'gym').find(s => s.date === t && s.dayIdx === idx);
-  const a = absenceText(absence(D().sessions, 'gym', t), 'gym');
+  const ab = absence(D().sessions, 'gym', t);
+  // En la descarga del mes no aplica el aviso de "mismo peso".
+  const a = ab.level === 'normal' && sessionAdj(D().sessions, p, idx, t).level === 'deload' ? null : absenceText(ab, 'gym');
   return `<section class="screen"><div class="scroll pad col">
     ${head(longDate(t), 'Hola, ' + name)}
     ${placeSwitch()}
     ${a ? `<div class="note ${a.tone}"><b>${esc(a.head)}</b>${esc(a.body)}</div>` : ''}
+    ${monthNote(t)}
     <button class="hero" data-act="startgym" data-v="${idx}"><span>${cur && doneSets(cur) ? 'Seguir con mi entrenamiento' : 'Voy a entrenar hoy'}</span><small>${esc(day.name)} · ${day.ex.length} ejercicios + caminata</small></button>
-    <div class="stats"><div><b class="r">${weekCount(D().sessions, null, t)} de ${+p.daysPerWeek || 5}</b><small>esta semana</small></div><div><b class="g">${sessionList(D().sessions, 'gym').filter(counted).length}</b><small>sesiones en total</small></div></div>
+    <div class="stats"><div><b class="r">${weekCount(D().sessions, null, t)} de ${weekGoal(D().sessions, p, t)}</b><small>esta semana</small></div><div><b class="g">${sessionList(D().sessions, 'gym').filter(counted).length}</b><small>sesiones en total</small></div></div>
     ${cycleCard(idx)}
     ${calendar()}
   </div>${nav('inicio')}</section>`;
@@ -188,8 +191,9 @@ function viewInicioCasa(t, name) {
     ${head(longDate(t) + ' · en casa', 'Hola, ' + name)}
     ${placeSwitch()}
     ${a ? `<div class="note ${a.tone}"><b>${esc(a.head)}</b>${esc(a.body)}</div>` : ''}
+    ${monthNote(t)}
     <button class="hero green" data-act="starthome" data-v="${key}"><span>Voy a entrenar hoy</span><small>${esc(hs.name)} · ${hs.min} min${hs.walk ? ' · afuera' : ' · banco y mancuernas'}</small></button>
-    <div class="stats"><div><b class="g">${weekCount(D().sessions, null, t)} de ${per}</b><small>esta semana</small></div><div><b class="b">${mins}</b><small>minutos esta semana</small></div></div>
+    <div class="stats"><div><b class="g">${weekCount(D().sessions, null, t)} de ${weekGoal(D().sessions, p, t)}</b><small>esta semana</small></div><div><b class="b">${mins}</b><small>minutos esta semana</small></div></div>
     ${tooEasy ? '<div class="note blue"><b>Ya se te hace fácil</b>Es momento de subir: mancuernas de 2 a 3 lb, o repite el bloque de cardio una vez más.</div>' : ''}
     <div class="card"><h2>Tu semana</h2><p class="hint">Si hoy no puedes, no pasa nada: la app recorre lo que falta a los días que quedan.</p>
       <div class="weekrows">${homeWeek(p, t).map(r => `<div class="wr ${r.k}"><b>${r.d}</b><span>${esc(r.what)}</span>${r.tag ? `<em>${r.tag}</em>` : ''}</div>`).join('')}</div></div>
@@ -202,8 +206,7 @@ function viewInicioCasa(t, name) {
 function ensureGymSession(dayIdx, t = today()) {
   let s = sessionList(D().sessions, 'gym').find(x => x.date === t && x.dayIdx === dayIdx);
   if (!s) {
-    const ab = absence(D().sessions, 'gym', t);
-    s = { id: t + '-g' + dayIdx + '-' + Date.now().toString(36), plan: 'gym', date: t, dayIdx, sets: {}, cardio: false, startedAt: Date.now(), adj: { level: ab.level, factor: ab.factor, noFailure: ab.noFailure } };
+    s = { id: t + '-g' + dayIdx + '-' + Date.now().toString(36), plan: 'gym', date: t, dayIdx, sets: {}, cardio: false, startedAt: Date.now(), adj: sessionAdj(D().sessions, P(), dayIdx, t) };
     store.saveSession(s);
   }
   ui.sid = s.id;
@@ -230,7 +233,9 @@ function viewSesion() {
   const day = GYM_DAYS[s.dayIdx], pr = D().prefs;
   const total = day.ex.reduce((n, e) => n + e.sets, 0) + 1;
   const abs = s.adj || { factor: 1 };
-  const banner = abs.level === 'reduce' || abs.level === 'reentry'
+  const slow = monthPlan(D().sessions, P(), monthOf(s.date)).slow;
+  const banner = abs.level === 'deload' ? '<div class="note blue"><b>Vuelta de descarga: pesos al 90 %</b>Es el ajuste del mes. Hoy sin serie al fallo; la próxima vez regresas a tu peso normal.</div>'
+    : abs.level === 'reduce' || abs.level === 'reentry'
     ? `<div class="note warn"><b>${abs.level === 'reduce' ? 'Pesos al 90 %' : 'Semana de regreso: pesos al 80 %'}</b>Llevabas días sin entrenar. Hoy sin serie al fallo.</div>` : '';
   return `<section class="screen sess"><div class="bar">
       <button class="ic" data-act="go" data-v="inicio" aria-label="Volver">${ICON.back}</button>
@@ -238,14 +243,14 @@ function viewSesion() {
     <div class="ctl"><div class="seg">${[['ej', 'Por ejercicio'], ['ron', 'Por rondas']].map(([v, l]) => `<button data-act="mode" data-v="${v}" aria-pressed="${pr.mode === v}">${l}</button>`).join('')}</div>
       <div class="seg sm">${[90, 120].map(v => `<button data-act="rest" data-v="${v}" aria-pressed="${+pr.rest === v}">${fmt(v)}</button>`).join('')}</div></div>
     <div class="scroll pad col">${banner}
-      ${day.ex.map((e, i) => exCard(s, e, i, abs)).join('')}
+      ${day.ex.map((e, i) => exCard(s, e, i, abs, slow.includes(e.id))).join('')}
       ${cardioCard(s)}
       <button class="cta" data-act="finish">Terminar entrenamiento</button>
       <p class="hint center">Todo se guarda al momento, aunque cierres la app.</p>
     </div></section>`;
 }
 
-function exCard(s, e, i, abs) {
+function exCard(s, e, i, abs, slow) {
   const rec = lastRecord(D().sessions, e.id, D().seeds, s.date);
   const sug = suggestion(rec, e, abs);
   const arr = s.sets[e.id] || [];
@@ -263,6 +268,7 @@ function exCard(s, e, i, abs) {
     <div class="exh"><span class="num">${i + 1}</span><div><h2>${esc(e.n)}</h2><div class="chips">${e.eq.map(q => `<span class="chip c-${q}">${EQUIP_LABEL[q]}</span>`).join('')}</div></div></div>
     <div class="lastx">${esc(lastTxt)}</div>
     <div class="sug ${sug.kind}">${esc(sug.text)}</div>
+    ${slow ? `<p class="hint">Se estancó el mes pasado: descansa ${MONTH.extraRest} s más entre series. El temporizador ya los suma.</p>` : ''}
     <div class="sethead"><span>Serie</span><span>Peso (lb)</span><span>Reps</span><span></span></div>${rows}
     <p class="hint">${abs.noFailure || !e.fail ? 'Última serie: termina cuando aún podrías hacer 1 o 2 reps más.' : 'Última serie: al fallo, hasta que no salga otra rep con buena técnica.'}</p>
     <details class="ficha"><summary>Ficha y fotos</summary>${pics(e.img, e.n)}${e.alt ? `<p class="alt">${esc(e.alt.cap)}</p>${pics(e.alt.img, e.n)}` : ''}
@@ -274,13 +280,32 @@ const pics = (id, n) => {
   const art = ART.has(id), dir = art ? 'img/arte/' : 'img/', size = art ? 'width="720" height="600"' : 'width="480" height="320"';
   return `<div class="pics">${[0, 1].map(k => `<img src="${dir}${id}_${k}.jpg" alt="${esc(n)}, posición ${k + 1}" loading="lazy" ${size}>`).join('')}</div>`;
 };
+// Caminata: campo → [nombre, mínimo, máximo, decimales]. Lo habitual (min, inclinación, velocidad) se recuerda de la última vez.
+const WALK = { min: ['los minutos', 1, 180, 0], incline: ['la inclinación', 0, 30, 1], speed: ['la velocidad', 0.5, 20, 1], kcal: ['las calorías', 1, 2000, 0], pulse: ['el pulso', 40, 220, 0] };
+const usualWalk = () => ({ min: D().prefs.walkMin || 10, unit: 'mph', ...D().prefs.walk });
 function cardioCard(s) {
-  const m = D().prefs.walkMin || 10;
+  const u = usualWalk(), w = s.walk || {}, val = k => esc(s.walk ? w[k] ?? '' : u[k] ?? '');
+  const f = (k, l) => `<label class="fld">${l}<input data-in="walk" data-walk="${k}" value="${val(k)}" inputmode="${WALK[k][3] ? 'decimal' : 'numeric'}"></label>`;
   return `<article class="ex"><div class="exh"><span class="num">+</span><div><h2>Cardio: caminata</h2><div class="chips"><span class="chip c-maquina">Caminadora o pista</span></div></div></div>
     <p class="hint">Paso normal, sin trotar. Debes poder platicar sin ahogarte.</p>
-    <div class="setrow walk"><button class="btn" data-act="walk">Iniciar ${m} min</button><label class="mini">Min <input data-in="walk" value="${m}" inputmode="numeric"></label>
+    <div class="grid3 walkin">${f('min', 'Minutos')}${f('incline', 'Inclinación')}${f('speed', 'Velocidad')}</div>
+    <div class="grid3 walkin">${f('kcal', 'Calorías')}${f('pulse', 'Pulso prom.')}<div class="fld">Unidad<button class="unit" data-act="walkunit" aria-label="Unidad de velocidad: ${w.unit || u.unit}. Cambiar">${w.unit || u.unit}</button></div></div>
+    <p class="hint">Calorías y pulso del reloj son opcionales. El enfriamiento automático no se anota aparte.</p>
+    <div class="setrow walk"><button class="btn" data-act="walk">Iniciar temporizador</button>
     <button class="ck" data-act="cardio" aria-pressed="${!!s.cardio}" aria-label="Caminata hecha">${ICON.check}</button></div></article>`;
 }
+// Datos de la caminata, tal como están en pantalla. null = hay un dato fuera de rango.
+function readWalk() {
+  const out = { unit: $('.unit').textContent };
+  for (const [k, [label, min, max, dec]] of Object.entries(WALK)) {
+    const v = $(`[data-walk="${k}"]`).value.trim().replace(',', '.');
+    if (!v) continue;
+    if (!(+v >= min && +v <= max)) { toast(`Revisa ${label}: entre ${min} y ${max}`, 'bad'); return null; }
+    out[k] = +(+v).toFixed(dec);
+  }
+  return out;
+}
+const rememberWalk = ({ min, incline, speed, unit }) => store.savePrefs({ walk: { min, incline, speed, unit } });
 
 // Guardar un valor de serie (peso o reps) sin marcarla.
 function setField(exId, j, f, val) {
@@ -327,8 +352,11 @@ function timerHide() { clearInterval(tm.iv); $('#timer').hidden = true; }
 const scrollToEx = i => { const el = document.getElementById('ex-' + i); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 function afterMark(s, exId, n) {
-  const day = GYM_DAYS[s.dayIdx], i = day.ex.findIndex(e => e.id === exId), e = day.ex[i], REST = +D().prefs.rest || 90;
-  if (D().prefs.mode !== 'ron') {
+  const day = GYM_DAYS[s.dayIdx], i = day.ex.findIndex(e => e.id === exId), e = day.ex[i], ron = D().prefs.mode === 'ron';
+  // Ejercicios estancados el mes pasado: más descanso (por rondas, si la rutina trae alguno).
+  const slow = monthPlan(D().sessions, P(), monthOf(s.date)).slow, isSlow = ron ? day.ex.some(x => slow.includes(x.id)) : slow.includes(exId);
+  const REST = (+D().prefs.rest || 90) + (isSlow ? MONTH.extraRest : 0);
+  if (!ron) {
     if (n < e.sets) { tm.dl = 'Descanso terminado'; tm.ds = 'Haz la serie ' + (n + 1) + ' de ' + e.n; return timerShow('Descanso', 'Después: serie ' + (n + 1) + ' de ' + e.sets + ' · ' + e.n, REST); }
     const nx = day.ex[i + 1]; scrollToEx(i + 1);
     return timerShow('Ejercicio terminado', nx ? 'Sigue con: ' + nx.n : 'Sigue con la caminata', 0);
@@ -416,6 +444,47 @@ function exChart(ex) {
     <polyline points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5"/>`).join('')}</svg>
     <div class="axis"><span>${mark(pts[0])}</span><span>${mark(b)}</span></div></div>${sugBox}`;
 }
+// ---------- Cierre mensual ----------
+const monthName = ym => MONTHS[+ym.slice(5) - 1];
+const names = l => l.map(id => esc(EX_BY_ID[id].n)).join(', ');
+const planText = (p, ym) => {
+  const prev = monthName(shiftMonth(ym, -1));
+  if (p.kept) return `Lo dejaste igual: ${p.perWeek} días por semana, sin cambios en pesos ni descansos.`;
+  const goal = `Meta: ${p.perWeek} días por semana.`;
+  return {
+    days: `${goal} En ${prev} faltaron entrenamientos, no peso. Los pesos siguen igual; al cumplir esta meta, sube un día.`,
+    deload: `${goal} La mitad o más de tus ejercicios se estancó aunque sí fuiste: lo más probable es cansancio acumulado. La primera vuelta de las 5 rutinas va al 90 % y sin fallo; después regresas a tu peso normal.`,
+    rest: `${goal} Descansa ${MONTH.extraRest} s más entre series en: ${names(p.slow)}. El temporizador ya los suma.`,
+    keep: `${goal} Tu plan está funcionando: no cambia nada más.`
+  }[p.kind];
+};
+// Aviso en Inicio durante la primera semana del mes.
+function monthNote(t) {
+  const ym = monthOf(t), p = monthPlan(D().sessions, P(), ym);
+  if (+t.slice(8) > 7 || p.kind === 'none') return '';
+  return `<div class="note blue"><b>Cierre de ${monthName(shiftMonth(ym, -1))} listo</b>${planText(p, ym)}<br><button class="linkbtn" data-act="mesver" data-v="${shiftMonth(ym, -1)}">Ver el cierre</button></div>`;
+}
+function monthCard() {
+  const t = today(), now = monthOf(t), S = D().sessions, first = monthOf(P().startDate || t);
+  // La primera semana abre en el mes que acaba de cerrar; después, en el mes en curso.
+  const auto = +t.slice(8) <= 7 && first < now ? shiftMonth(now, -1) : now;
+  const ym = ui.mes && ui.mes >= first && ui.mes <= now ? ui.mes : auto, open = ym === now;
+  const a = monthAttendance(S, P(), ym), l = monthLifts(S, ym), w = monthWalk(S, ym), pw = monthWalk(S, shiftMonth(ym, -1));
+  const n = l.up.length + l.same.length + l.down.length, pct = a.goal ? Math.round(a.trained / a.goal * 100) : 0;
+  const next = shiftMonth(ym, 1), plan = monthPlan(S, P(), open ? ym : next);
+  const left = open ? Math.max(0, a.goal - a.trained) : 0, days = parseYmd(a.to).getDate() - +t.slice(8) + 1;
+  const planYm = open ? ym : next, canEdit = planYm === now && (plan.kept || ['days', 'deload', 'rest'].includes(plan.kind));
+  const sum = open ? (left ? `Te faltan ${left} para la meta y ${days === 1 ? 'queda 1 día' : `quedan ${days} días`}, contando hoy.` : 'Ya cumpliste la meta del mes.')
+    : `Entrenaste ${a.trained} de ${a.goal}, ${a.ok ? 'suficiente para progresar' : 'poco para juzgar tus pesos'}.`;
+  return `<div class="card check"><div class="calhead"><button class="ic" data-act="mes" data-v="${shiftMonth(ym, -1)}" ${ym <= first ? 'disabled' : ''} aria-label="Mes anterior">‹</button><h2>${open ? 'Tu mes: ' : 'Cierre de '}${monthName(ym)}</h2><button class="ic" data-act="mes" data-v="${next}" ${open ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>
+    <div class="kpi"><div><small>Entrenamientos</small><b class="g">${a.trained} de ${a.goal}</b></div>${isHome() && l.gain === null ? '' : `<div class="rt"><small>Fuerza este mes</small><b class="${l.gain > 0 ? 'g' : ''}">${l.gain === null ? '—' : (l.gain > 0 ? '+' : '') + l.gain + ' %'}</b></div>`}</div>
+    <div class="meter" role="img" aria-label="${pct} % de la meta del mes"><i style="width:${Math.min(100, pct)}%"></i></div>
+    <p class="hint">${sum}</p>
+    ${n ? `<p class="hint">Subieron ${l.up.length} de ${n} ejercicios.${a.ok && l.stalled.length ? ` Estancados: ${names(l.stalled.slice(0, 4))}${l.stalled.length > 4 ? ` y ${l.stalled.length - 4} más` : ''}.` : ''}</p>` : isHome() ? '' : '<p class="hint">La fuerza aparece cuando repitas un ejercicio con peso y reps.</p>'}
+    ${w.min || w.kcal ? `<p class="hint">Caminata: ${[w.min && w.min + ' min', w.kcal && w.kcal + ' kcal', w.pulse && 'pulso ' + w.pulse + (pw.pulse ? ` (${monthName(shiftMonth(ym, -1))}: ${pw.pulse})` : '')].filter(Boolean).join(' · ')}.${w.pulse ? ' Con la misma inclinación y velocidad, un pulso más bajo es mejor condición.' : w.kcal ? ' Las calorías son un estimado de la máquina.' : ''}</p>` : ''}
+    ${plan.kind !== 'none' ? `<div class="note blue"><b>${open ? 'Ajuste de este mes' : 'Ajuste para ' + monthName(next)}</b>${planText(plan, planYm)}${canEdit ? `<br><button class="linkbtn" data-act="meskeep" data-v="${planYm}">${plan.kept ? 'Aplicar el ajuste' : 'No aplicar este ajuste'}</button>` : ''}</div>`
+      : open ? `<p class="hint">El mes cierra solo el 1 de ${monthName(next)} y ajusta tu plan.</p>` : '<p class="hint">Muy pocos días de registro para ajustar el plan.</p>'}</div>`;
+}
 // ¿Voy bien? Junta el avance de los ejercicios con las medidas del cuerpo.
 function checkCard() {
   const t = today(), c = progressCheck(D().sessions, P().body, t), n = Object.keys(EX_BY_ID).length, { up, same, down, pending } = c.lifts;
@@ -426,7 +495,6 @@ function checkCard() {
     good: ['good', 'Vas bien', 'Suben tus pesos y tus medidas, con la cintura estable. No cambies nada.'],
     adjust: ['warn', 'Toca ajustar', 'Motivo: ' + c.why.map(x => cause[x]).join('; ') + '.']
   }[c.kind];
-  const names = l => l.map(id => esc(EX_BY_ID[id].n)).join(', ');
   const b = c.body, sign = x => (x > 0 ? '+' : '') + x;
   return `<div class="card check"><h2>¿Voy bien?</h2>
     <div class="note ${msg[0]}"><b>${msg[1]}</b>${msg[2]}</div>
@@ -462,6 +530,7 @@ function viewProgreso() {
   const hist = sessionList(D().sessions, 'gym').filter(counted).reverse();
   const chart = ex ? exChart(ex) : '<p class="hint">Cuando registres pesos verás aquí tu avance por ejercicio.</p>';
   return `<section class="screen"><div class="scroll pad col"><h1 class="title">Progreso</h1>
+    ${monthCard()}
     ${recs.length ? `<div class="pills scrollx">${recs.map(id => `<button class="pill ${id === ex ? 'on' : ''}" data-act="prog" data-v="${id}">${esc(EX_BY_ID[id].n)}</button>`).join('')}</div>` : ''}
     ${chart}
     ${checkCard()}
@@ -475,6 +544,7 @@ function viewProgresoCasa() {
   for (let w = 5; w >= 0; w--) { const mon = addDays(addDays(t, -weekdayIdx(t)), -7 * w), sun = addDays(mon, 6); weeks.push({ mon, min: done.filter(s => s.date >= mon && s.date <= sun).reduce((n, s) => n + HOME_SESSIONS[s.key].min, 0) }); }
   const mx = Math.max(60, ...weeks.map(w => w.min));
   return `<section class="screen"><div class="scroll pad col"><h1 class="title">Progreso</h1>
+    ${monthCard()}
     <div class="card"><div class="kpi"><div><small>Minutos esta semana</small><b class="g">${weeks[5].min}</b></div><div class="rt"><small>Meta OMS</small><b>150</b></div></div>
     <div class="bars">${weeks.map(w => `<div><i style="height:${Math.round(w.min / mx * 100)}%"></i><small>${parseYmd(w.mon).getDate()}/${parseYmd(w.mon).getMonth() + 1}</small></div>`).join('')}</div></div>
     <h2>Historial</h2><div class="hist">${done.length ? done.slice(0, 40).map(s => `<div><b>${shortDate(s.date)}</b><span>${esc(HOME_SESSIONS[s.key].name)}</span><em>${({ facil: 'Fácil', bien: 'Bien', duro: 'Duro' })[s.feel] || ''}</em></div>`).join('') : '<p class="hint">Aún no hay sesiones.</p>'}</div>
@@ -518,7 +588,7 @@ document.addEventListener('click', async ev => {
     case 'saveprofile': {
       document.querySelectorAll('[data-f]').forEach(i => { d[i.dataset.f] = i.value.trim(); });
       if (!d.place) return toast('Elige dónde entrenas: gimnasio o casa', 'bad');
-      delete d.body; // las medidas se guardan desde Progreso; el borrador puede traer una copia vieja
+      delete d.body; delete d.monthKeep; // se guardan desde Progreso; el borrador puede traer una copia vieja
       store.saveProfile(d); ui.draft = null; toast('Perfil guardado'); return go('inicio');
     }
     case 'calmove': { const t = parseYmd(today()); let [y, m] = ui.cal || [t.getFullYear(), t.getMonth()]; m += +v; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } ui.cal = [y, m]; return render(); }
@@ -528,12 +598,16 @@ document.addEventListener('click', async ev => {
     case 'mode': store.savePrefs({ mode: v }); return render();
     case 'rest': store.savePrefs({ rest: +v }); return render();
     case 'set': return toggleSet(b.dataset.ex, +b.dataset.j);
-    case 'cardio': { const s = curSession(); s.cardio = !s.cardio; store.saveSession(s); render(); if (s.cardio) { timerHide(); toast('Caminata guardada'); } return; }
-    case 'walk': { const m = Math.max(1, Math.min(90, +($('[data-in="walk"]') || {}).value || 10)); store.savePrefs({ walkMin: m }); tm.dl = 'Caminata terminada'; tm.ds = 'Marca el ✓ y listo'; return timerShow('Caminata', 'Paso normal, sin correr', m * 60); }
-    case 'finish': { const s = curSession(); s.finishedAt = Date.now(); store.saveSession(s); timerHide(); toast(`Entrenamiento guardado: ${series(doneSets(s))}`); return go('inicio'); }
+    case 'cardio': { const s = curSession(), w = readWalk(); if (!w) return; s.walk = w; s.cardio = !s.cardio; store.saveSession(s); if (s.cardio) rememberWalk(w); render(); if (s.cardio) { timerHide(); toast('Caminata guardada'); } return; }
+    case 'walk': { const w = readWalk(); if (!w) return; tm.dl = 'Caminata terminada'; tm.ds = 'Anota calorías y pulso, y marca el ✓'; return timerShow('Caminata', 'Paso normal, sin correr', (w.min || usualWalk().min) * 60); }
+    case 'walkunit': { const s = curSession(), w = readWalk(); if (!w) return; s.walk = { ...w, unit: w.unit === 'mph' ? 'km/h' : 'mph' }; store.saveSession(s); return render(); }
+    case 'finish': { const s = curSession(), w = readWalk(); if (!w) return; s.walk = w; if (w.kcal || w.pulse) s.cardio = true; s.finishedAt = Date.now(); store.saveSession(s); timerHide(); toast(`Entrenamiento guardado: ${series(doneSets(s))}`); return go('inicio'); }
     case 'fondo': if (!hasOwnFondo()) return $('#ffile').click(); ui.fondoOpen = !ui.fondoOpen; return render();
     case 'fondopick': return $('#ffile').click();
     case 'fondodel': { const k = fondoKey(); await removeFondo(k); await showFondo(k, fondoArt(k), true); ui.fondoOpen = false; return render(); }
+    case 'mes': ui.mes = v; return render();
+    case 'mesver': ui.mes = v; return go('progreso');
+    case 'meskeep': store.saveProfile({ monthKeep: { ...P().monthKeep, [v]: !(P().monthKeep || {})[v] } }); return;
     case 'savebody': return saveBody();
     case 'prog': ui.prog = v; return render();
     case 'hprev': return homeGoto(ui.homeIdx - 1, false);
@@ -557,9 +631,14 @@ $('#ffile').addEventListener('change', async ev => {
 });
 
 // Peso y reps se guardan mientras escribes (antes no hacían nada).
-let saveT = 0;
+let saveT = 0, walkT = 0;
 document.addEventListener('input', ev => {
-  const i = ev.target.closest('[data-in]'); if (!i || i.dataset.in === 'walk') return;
+  const i = ev.target.closest('[data-in]'); if (!i) return;
+  if (i.dataset.in === 'walk') {
+    const s = curSession(); clearTimeout(walkT);
+    walkT = setTimeout(() => { const w = ui.view === 'sesion' && curSession() === s && readWalk(); if (w) { s.walk = w; store.saveSession(s); } }, 700);
+    return;
+  }
   clearTimeout(saveT);
   const { ex, j } = i.dataset, f = i.dataset.in, val = i.value.trim().replace(',', '.');
   saveT = setTimeout(() => { setField(ex, +j, f, val); const r = i.closest('.setrow'); r && r.classList.add('saved'); setTimeout(() => r && r.classList.remove('saved'), 900); }, 400);

@@ -131,7 +131,7 @@ export function suggestion(rec, ex, abs) {
     const w = roundTo(rec.w * abs.factor, step);
     return { w, kind: 'down', text: `Hoy ${w} lb (${Math.round(abs.factor * 100)} % de ${rec.w}). Sin llegar al fallo.` };
   }
-  if (rec.back) return { w: rec.w, kind: 'keep', text: `Vuelve a tu peso normal: ${rec.w} lb. La vez pasada bajaste por los días sin entrenar.` };
+  if (rec.back) return { w: rec.w, kind: 'keep', text: `Vuelve a tu peso normal: ${rec.w} lb. La vez pasada fue con peso reducido.` };
   if (rec.seed || !rec.r) return { w: rec.w, kind: 'keep', text: `Último peso: ${rec.w} lb. Anota las reps de la última serie para que la app sepa cuándo subir.` };
   if (rec.r >= 10) return { w: rec.w + inc, kind: 'up', text: `Sube a ${rec.w + inc} lb (+${inc}). Llegaste a ${rec.r} reps en la última serie.` };
   if (rec.r < 6) { const w = roundTo(rec.w * 0.9, step); return { w, kind: 'down', text: `Baja a ${w} lb. Con ${rec.r} reps el peso está muy alto para crecer.` }; }
@@ -143,14 +143,17 @@ export function suggestion(rec, ex, abs) {
 export const GOAL = { weeks: 8, lifts: 15, limbCm: 0.5, waistCm: 1, bodyDays: 28 };
 export const BODY = [['arm', 'Brazo', 'cm', 15, 70], ['thigh', 'Muslo', 'cm', 30, 110], ['waist', 'Cintura', 'cm', 40, 200], ['weight', 'Peso', 'kg', 30, 250]];
 
-// Compara el primer registro normal de cada ejercicio con el más reciente. Más peso, o mismo peso con más reps, es avance.
+// Más peso, o mismo peso con más reps, es avance.
+const liftDiff = (a, b) => b.w - a.w || (a.r && b.r ? b.r - a.r : 0);
+
+// Compara el primer registro normal de cada ejercicio con el más reciente.
 export function liftTrend(sessions) {
   const normal = Object.fromEntries(Object.entries(sessions || {}).filter(([, s]) => !reduced(s)));
   const out = { up: [], same: [], down: [], pending: [] };
   for (const id of Object.keys(EX_BY_ID)) {
     const h = exerciseHistory(normal, id);
     if (h.length < 2) { out.pending.push(id); continue; }
-    const a = h[0], b = h[h.length - 1], d = b.w - a.w || (a.r && b.r ? b.r - a.r : 0);
+    const d = liftDiff(h[0], h[h.length - 1]);
     out[d > 0 ? 'up' : d < 0 ? 'down' : 'same'].push(id);
   }
   return out;
@@ -183,14 +186,106 @@ export function progressCheck(sessions, body, today) {
   return { ...base, kind: why.length ? 'adjust' : 'good', why };
 }
 
+// ---------- Cierre mensual ----------
+// Se calcula del historial, igual que los ciclos: corregir una fecha pasada corrige el cierre y su ajuste.
+// Los meses se escriben 'AAAA-MM'. El ajuste de un mes sale del cierre del mes anterior.
+export const MONTH = {
+  minDays: 14,      // con menos días de registro no se juzga el mes
+  attendance: 0.8,  // desde aquí la asistencia es suficiente para juzgar los pesos
+  minRecords: 3,    // registros en el mes para decir que un ejercicio está estancado
+  deloadMin: 5,     // ejercicios comparables que hacen falta para pedir descarga
+  deloadShare: 0.5, // parte de ellos estancada que la activa
+  deloadFactor: 0.9,
+  extraRest: 30     // segundos extra de descanso en ejercicios estancados
+};
+export const monthOf = date => date.slice(0, 7);
+export const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return ymd(new Date(y, m - 1 + n, 1)).slice(0, 7); };
+const monthEnd = ym => addDays(shiftMonth(ym, 1) + '-01', -1);
+const profileDays = p => +p.daysPerWeek || (p.trainDays || []).length || 5;
+const firstDate = (sessions, p) => p.startDate || (sessionList(sessions).find(counted) || {}).date || null;
+
+// Asistencia del mes contra su meta. El primer mes cuenta desde el día en que empezaste.
+export function monthAttendance(sessions, profile, ym) {
+  const from0 = firstDate(sessions, profile), first = ym + '-01', to = monthEnd(ym);
+  const from = from0 && from0 > first ? from0 : first;
+  const days = from0 && from <= to ? daysBetween(from, to) + 1 : 0, perWeek = monthPerWeek(sessions, profile, ym);
+  const trained = new Set(sessionList(sessions).filter(s => counted(s) && monthOf(s.date) === ym).map(s => s.date)).size;
+  const goal = Math.round(perWeek * days / 7), avg = days ? trained / days * 7 : 0;
+  return { from, to, days, perWeek, trained, goal, avg, judged: days >= MONTH.minDays && trained > 0, ok: trained >= goal * MONTH.attendance };
+}
+
+// Meta semanal del mes. Si el mes anterior quedó corto, baja a un escalón alcanzable
+// (tu promedio real + 1 día); al cumplirlo, sube un día hasta volver a la del perfil.
+function monthPerWeek(sessions, profile, ym) {
+  const full = profileDays(profile), start = firstDate(sessions, profile);
+  if (!start || ym <= monthOf(start) || (profile.monthKeep || {})[ym]) return full;
+  const prev = monthAttendance(sessions, profile, shiftMonth(ym, -1));
+  if (!prev.judged) return prev.perWeek;
+  if (prev.ok) return Math.min(full, prev.perWeek + 1);
+  return Math.min(prev.perWeek, Math.max(2, Math.floor(prev.avg) + 1));
+}
+export const weekGoal = (sessions, profile, date) => monthPerWeek(sessions, profile, monthOf(date));
+
+// Fuerza del mes: último registro normal antes del mes (o el primero del mes) contra el último del mes.
+// gain = cambio promedio de la fuerza estimada (Epley: peso × (1 + reps / 30)), en %.
+export function monthLifts(sessions, ym) {
+  const normal = Object.fromEntries(Object.entries(sessions || {}).filter(([, s]) => !reduced(s)));
+  const out = { up: [], same: [], down: [], stalled: [], comparable: 0, gain: null }, gains = [];
+  const e1 = x => x.w * (1 + x.r / 30);
+  for (const id of Object.keys(EX_BY_ID)) {
+    const h = exerciseHistory(normal, id), cur = h.filter(x => monthOf(x.date) === ym);
+    const base = h.filter(x => monthOf(x.date) < ym).pop() || cur[0], last = cur[cur.length - 1];
+    if (!last || base === last) continue;
+    if (base.w === last.w && !(base.r && last.r)) continue; // sin reps no se sabe si avanzó
+    const d = liftDiff(base, last);
+    out[d > 0 ? 'up' : d < 0 ? 'down' : 'same'].push(id);
+    if (base.r && last.r) gains.push(e1(last) / e1(base) - 1);
+    if (cur.length >= MONTH.minRecords) { out.comparable++; if (d <= 0) out.stalled.push(id); }
+  }
+  if (gains.length) out.gain = Math.round(gains.reduce((a, b) => a + b, 0) / gains.length * 1000) / 10;
+  return out;
+}
+
+// Caminata del mes: totales y pulso promedio (ponderado por minutos) de las sesiones que lo traen.
+export function monthWalk(sessions, ym) {
+  const l = sessionList(sessions, 'gym').filter(s => s.cardio && s.walk && monthOf(s.date) === ym).map(s => s.walk);
+  const sum = (a, f) => a.reduce((n, w) => n + f(w), 0), p = l.filter(w => w.pulse > 0 && w.min > 0);
+  return { min: sum(l, w => w.min || 0), kcal: sum(l, w => w.kcal || 0), pulse: p.length ? Math.round(sum(p, w => w.pulse * w.min) / sum(p, w => w.min)) : null };
+}
+
+// Ajuste vigente en un mes, según el cierre del anterior.
+// kind: none (sin mes anterior que juzgar) | keep (sin cambios) | days (faltó asistencia) | deload | rest
+export function monthPlan(sessions, profile, ym) {
+  const plan = { kind: 'none', perWeek: monthPerWeek(sessions, profile, ym), deload: false, slow: [], kept: !!(profile.monthKeep || {})[ym] };
+  const start = firstDate(sessions, profile);
+  if (!start || ym <= monthOf(start)) return plan;
+  const prevYm = shiftMonth(ym, -1), prev = monthAttendance(sessions, profile, prevYm);
+  if (!prev.judged) return plan;
+  if (!prev.ok) return { ...plan, kind: 'days' }; // primero ir; los pesos no se tocan
+  const { stalled, comparable } = monthLifts(sessions, prevYm);
+  if (!stalled.length) return { ...plan, kind: 'keep' };
+  const deload = comparable >= MONTH.deloadMin && stalled.length >= comparable * MONTH.deloadShare;
+  if (plan.kept) return { ...plan, kind: deload ? 'deload' : 'rest' };
+  return { ...plan, kind: deload ? 'deload' : 'rest', deload, slow: deload ? [] : stalled };
+}
+
+// Ajuste con el que nace una sesión de gimnasio: manda la ausencia; si no hay, la descarga del mes.
+// La descarga dura una vuelta: la primera vez que haces cada rutina en el mes.
+export function sessionAdj(sessions, profile, dayIdx, date) {
+  const { level, factor, noFailure } = absence(sessions, 'gym', date);
+  if (factor < 1 || !monthPlan(sessions, profile, monthOf(date)).deload) return { level, factor, noFailure };
+  const repeat = sessionList(sessions, 'gym').some(s => s.dayIdx === dayIdx && monthOf(s.date) === monthOf(date) && s.date < date && routineDone(s));
+  return repeat ? { level, factor, noFailure } : { level: 'deload', factor: MONTH.deloadFactor, noFailure: true };
+}
+
 // ---------- Calendario de asistencia ----------
 // Sin días fijos: cada semana (lun–dom) tienes 7 − N días de descanso para usar cuando quieras.
 // Un día pasado sin entrenar cuenta como descanso mientras quede descanso en esa semana; después, como falta.
 // estado por día: done | miss | rest | today | future | none
 export function dayStatus(sessions, plan, profile, today) {
   const trained = new Set(sessionList(sessions, plan).filter(counted).map(s => s.date));
-  const per = +profile.daysPerWeek || (profile.trainDays || []).length || 5;
-  const budget = Math.max(0, 7 - per), start = profile.startDate || today;
+  const start = profile.startDate || today, budgets = {};
+  const budget = date => budgets[date.slice(0, 7)] ??= Math.max(0, 7 - weekGoal(sessions, profile, date));
   const memo = {};
   return date => {
     if (memo[date]) return memo[date];
@@ -203,7 +298,7 @@ export function dayStatus(sessions, plan, profile, today) {
       const mon = addDays(date, -weekdayIdx(date));
       let used = 0;
       for (let d = mon; d < date; d = addDays(d, 1)) if (d >= start && !trained.has(d)) used++;
-      st = used < budget ? 'rest' : 'miss';
+      st = used < budget(date) ? 'rest' : 'miss';
     }
     return (memo[date] = st);
   };
@@ -223,7 +318,7 @@ export function monthGrid(sessions, plan, profile, year, month, today) {
 
 // Reparte lo que falta de la semana entre hoy y el domingo, dejando descansos intercalados.
 export function weekPlan(sessions, plan, profile, today) {
-  const per = +profile.daysPerWeek || 5, status = dayStatus(sessions, plan, profile, today);
+  const per = weekGoal(sessions, profile, today), status = dayStatus(sessions, plan, profile, today);
   const mon = addDays(today, -weekdayIdx(today));
   const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
   const done = days.filter(d => status(d) === 'done').length;

@@ -123,8 +123,10 @@ body.casa .pill.on{background:var(--green);border-color:var(--green);color:#0614
 .sl{font:700 18px "Barlow Condensed",sans-serif}
 .ck{width:50px;height:46px;border-radius:10px;border:2px solid var(--line2);background:transparent;color:var(--soft);display:grid;place-items:center}
 .ck[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#06140c}
-.setrow.walk{grid-template-columns:minmax(0,1fr) 96px 50px}
+.setrow.walk{grid-template-columns:minmax(0,1fr) 50px}
 .btn{min-height:46px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
+.walkin{margin-top:8px}.walkin input{text-align:center;background:var(--bg)}.unit{min-height:46px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);color:var(--ink);font-weight:600}
+.ic:disabled{opacity:.3}
 .mini{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--soft)}
 .ficha{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .ficha summary{min-height:40px;display:flex;align-items:center;color:var(--blue);font-weight:600;cursor:pointer}
@@ -187,6 +189,7 @@ body.casa .pill.on{background:var(--green);border-color:var(--green);color:#0614
 .confondo .sess .scroll{padding-top:min(34vh,280px)} /* deja ver al personaje antes de la primera tarjeta */
 .fbtn{margin-left:auto;flex:none;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);font-weight:600;font-size:15px}
 .fpanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 16px 12px;background:var(--surf2)}
+.confondo .note.blue{background:rgba(24,44,78,.94)}
 .confondo .fpanel{background:rgba(15,19,24,.72)}
 .fpanel button{min-height:44px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

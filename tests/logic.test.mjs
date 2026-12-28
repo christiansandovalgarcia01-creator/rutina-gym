@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan, switchPlace, dayStatus, cycleInfo, exerciseHistory, liftTrend, bodyTrend, progressCheck } from '../js/logic.js';
+import { nextGymDay, absence, suggestion, lastRecord, migrateV1, monthGrid, nextHomeKey, weekPlan, switchPlace, dayStatus, cycleInfo, exerciseHistory, liftTrend, bodyTrend, progressCheck, monthAttendance, monthLifts, monthWalk, monthPlan, weekGoal, sessionAdj, addDays } from '../js/logic.js';
 import { EX_BY_ID, GYM_DAYS } from '../js/data.js';
 
 const S = (id, date, dayIdx, sets = { Leg_Press: [{ w: 270, r: 10, done: true }] }) => ({ id, plan: 'gym', date, dayIdx, sets, startedAt: 1 });
@@ -178,4 +178,57 @@ test('¿Voy bien?: espera 8 semanas, pide medidas y luego da veredicto', () => {
   assert.deepEqual(progressCheck(mk(14), body(38.4, 93.1), '2026-03-06').why, ['fuerza', 'medidas', 'cintura']);
   assert.equal(bodyTrend(body(39, 92), '2026-03-31').due, false);
   assert.equal(bodyTrend(body(39, 92), '2026-04-01').due, true);
+});
+
+// Mes simulado: entrena las fechas dadas, una rutina tras otra; w(vuelta, ejercicio) da [peso, reps].
+const run = (dates, w) => Object.fromEntries(dates.map((date, i) => { const d = i % 5; return ['m' + date, { ...S('m' + date, date, d,
+  Object.fromEntries(GYM_DAYS[d].ex.map(e => { const [p, r] = w(Math.floor(i / 5), e.id); return [e.id, [{ w: p, r, done: true }]]; }))), adj: { factor: 1 } }]; }));
+const every = (from, n, step) => Array.from({ length: n }, (_, i) => addDays(from, Math.floor(i * step)));
+const PF = { daysPerWeek: 5, startDate: '2026-12-01' };
+const full = every('2026-12-01', 22, 1.4), rises = k => [100 + 5 * k, 8], flat = () => [100, 8];
+
+test('cierre: mes completo y con avance no cambia el plan', () => {
+  const ss = run(full, rises), a = monthAttendance(ss, PF, '2026-12');
+  assert.deepEqual([a.trained, a.goal, a.ok], [22, 22, true]);
+  const l = monthLifts(ss, '2026-12');
+  assert.equal(l.stalled.length, 0); assert.ok(l.gain > 0);
+  const p = monthPlan(ss, PF, '2027-01');
+  assert.deepEqual([p.kind, p.perWeek], ['keep', 5]);
+  assert.equal(monthPlan(ss, PF, '2026-12').kind, 'none'); // primer mes: nada que ajustar
+});
+
+test('cierre: con poca asistencia baja la meta un escalón, sin tocar pesos, y luego la recupera', () => {
+  const dic = run(every('2026-12-01', 13, 2.4), flat); // ~2.9 por semana
+  const p = monthPlan(dic, PF, '2027-01');
+  assert.deepEqual([p.kind, p.perWeek, p.deload, p.slow.length], ['days', 3, false, 0]);
+  assert.equal(weekGoal(dic, PF, '2026-12-20'), 5); // el mes pasado no cambia
+  const ene = { ...dic, ...run(every('2027-01-01', 13, 2.4), rises) };
+  assert.equal(weekGoal(ene, PF, '2027-02-01'), 4);
+  assert.equal(weekGoal(dic, { ...PF, monthKeep: { '2027-01': true } }, '2027-01-05'), 5);
+  // un mes sin ningún registro, o con menos de 14 días, no ajusta nada
+  assert.equal(monthPlan({}, PF, '2027-01').kind, 'none');
+  assert.equal(monthPlan(run(['2026-12-28'], flat), { ...PF, startDate: '2026-12-25' }, '2027-01').kind, 'none');
+});
+
+test('cierre: estancamiento general pide una vuelta de descarga; la ausencia manda', () => {
+  const ss = run(full, flat), p = monthPlan(ss, PF, '2027-01');
+  assert.deepEqual([p.kind, p.deload], ['deload', true]);
+  assert.deepEqual(sessionAdj(ss, PF, 0, '2027-01-02'), { level: 'deload', factor: 0.9, noFailure: true });
+  const did = { ...ss, x: { ...S('x', '2027-01-02', 0), adj: { factor: 0.9 } } };
+  assert.equal(sessionAdj(did, PF, 0, '2027-01-08').factor, 1); // segunda vez en el mes
+  assert.equal(sessionAdj(did, PF, 1, '2027-01-04').level, 'deload');
+  assert.equal(sessionAdj(ss, PF, 0, '2027-01-20').level, 'reentry');
+  assert.equal(sessionAdj(ss, { ...PF, monthKeep: { '2027-01': true } }, 0, '2027-01-02').factor, 1);
+});
+
+test('cierre: pocos estancados solo piden más descanso; sin reps no se juzga', () => {
+  const p = monthPlan(run(full, (k, id) => id === 'Leg_Press' ? flat() : rises(k)), PF, '2027-01');
+  assert.deepEqual([p.kind, p.slow, p.deload], ['rest', ['Leg_Press'], false]);
+  assert.equal(monthPlan(run(full, () => [100, 0]), PF, '2027-01').kind, 'keep');
+});
+
+test('caminata: suma minutos y calorías; el pulso se pondera por minutos', () => {
+  const c = (id, date, walk, cardio = true) => ({ ...S(id, date, 0), cardio, walk });
+  const w = monthWalk({ a: c('a', '2026-12-01', { min: 10, kcal: 60, pulse: 110 }), b: c('b', '2026-12-02', { min: 30, pulse: 130 }), c: c('c', '2026-12-03', { min: 10, kcal: 99 }, false), d: c('d', '2026-11-30', { min: 10, kcal: 50 }), e: c('e', '2026-12-04') }, '2026-12');
+  assert.deepEqual(w, { min: 40, kcal: 60, pulse: 125 });
 });
